@@ -1,0 +1,32 @@
+// src/routes/index.js
+const express = require('express');
+const authRoute = require('./auth.route'); // Đảm bảo file auth.route.js không có lỗi path
+const roomRoute = require('./room.route');
+const config = require('../config');
+const router = express.Router();
+
+// Xóa route /hello-from-router-index nếu bạn muốn
+// router.get('/hello-from-router-index', (req, res) => { ... });
+
+const defaultRoutes = [
+  {
+    path: '/auth',
+    route: authRoute,
+  },
+  {
+    path: '/rooms',
+    route: roomRoute,
+  },
+];
+
+defaultRoutes.forEach((routeEntry) => {
+  if (routeEntry.route) {
+    router.use(routeEntry.path, routeEntry.route);
+  } else {
+    console.warn(`[WARN routes/index.js] Route for path "${routeEntry.path}" is undefined.`);
+  }
+});
+
+// if (config.env === 'development') { /* ... devRoutes ... */ }
+
+module.exports = router;

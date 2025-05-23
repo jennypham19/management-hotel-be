@@ -8,17 +8,9 @@ const { protect } = require('../middlewares/auth');
 const router = express.Router();
 /**
  * @openapi
- * tags:
- *   name: Auth
- *   description: Authentication, user registration, and profile management
- */
-
-// JSDOC CHO ENDPOINT /auth/register
-/**
- * @openapi
  * /auth/register:
  *   post:
- *     summary: Register a new user
+ *     summary: Register as user with username
  *     tags: [Auth]
  *     requestBody:
  *       required: true
@@ -28,24 +20,60 @@ const router = express.Router();
  *             $ref: '#/components/schemas/AuthRegisterPayload'
  *     responses:
  *       "201":
- *         description: User registered successfully. Returns user object and auth tokens.
+ *         description: Created
  *         content:
  *           application/json:
  *             schema:
  *               type: object
  *               properties:
  *                 user:
- *                   $ref: '#/components/schemas/User'
+ *                   $ref: '#/components/schemas/User' # Bạn cần định nghĩa schema User (không có password_hash)
  *                 tokens:
  *                   $ref: '#/components/schemas/AuthTokens'
  *       "400":
- *         description: Bad Request (e.g., validation error, username/email taken)
+ *         $ref: '#/components/responses/BadRequest' # Định nghĩa response lỗi chung
+ */
+router.post('/register', validate(authValidation.register), authController.register);
+
+/**
+ * @openapi
+ * /auth/phone-register:
+ *   post:
+ *     summary: Register as user with phone number
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/AuthRegisterWithPhonePayload'
+ *     responses:
+ *       "201":
+ *         description: Created
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Error'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     user:
+ *                       $ref: '#/components/schemas/User'
+ *                     tokens:
+ *                       $ref: '#/components/schemas/AuthTokens'
+ *       "400":
+ *         $ref: '#/components/responses/BadRequest'
+ *       "409":
+ *         description: Conflict, e.g., phone number already taken or username generation issue.
  */
-router.post('/register', validate(authValidation.register), authController.register);
+router.post('/phone-register', validate(authValidation.registerWithPhone), authController.registerWithPhoneNumber);
+
+
 /**
  * @openapi
  * /auth/login:
@@ -76,6 +104,46 @@ router.post('/register', validate(authValidation.register), authController.regis
  *                   example: Login test OK
  */
 router.post('/login', validate(authValidation.login), authController.login);
+
+/**
+ * @openapi
+ * /auth/logout:
+ *   post:
+ *     summary: Logout user
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: [] 
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/AuthLogoutPayload'
+ *     responses:
+ *       "200":
+ *         description: OK, logout successful
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Logout successful
+ *       "400":
+ *         $ref: '#/components/responses/BadRequest'
+ *       "401":
+ *         $ref: '#/components/responses/Unauthorized' 
+ *       "404":
+ *         description: Refresh token not found
+ */
+
+router.post('/logout', validate(authValidation.logout), authController.logout);
+
+
 // JSDOC CHO ENDPOINT /auth/me
 /**
  * @openapi
@@ -84,22 +152,68 @@ router.post('/login', validate(authValidation.login), authController.login);
  *     summary: Get current logged-in user's profile
  *     tags: [Auth]
  *     security:
- *       - bearerAuth: [] # Yêu cầu xác thực Bearer (JWT)
+ *       - bearerAuth: [] # Yêu cầu xác thực Bearer (JWT) qua access token
  *     responses:
  *       "200":
  *         description: Successful operation. Returns user profile.
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/User'
+ *               type: object # Hoặc tham chiếu đến schema User nếu response data chỉ là user object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: User profile fetched successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/User' # Tham chiếu đến User schema đã định nghĩa
  *       "401":
- *         description: Unauthorized (token missing or invalid)
+ *         $ref: '#/components/responses/Unauthorized' # Tham chiếu đến response lỗi chung
+ */
+router.get('/me', protect, authController.getMe); 
+
+/**
+ * @openapi
+ * /auth/refresh-tokens:
+ *   post:
+ *     summary: Refresh access and refresh tokens
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/AuthRefreshTokensPayload'
+ *     responses:
+ *       "200":
+ *         description: OK, tokens refreshed successfully
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Error'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Tokens refreshed successfully
+ *                 data:
+ *                   $ref: '#/components/schemas/AuthTokens'
+ *       "400":
+ *         $ref: '#/components/responses/BadRequest' 
+ *       "401":
+ *         description: Unauthorized, if refresh token is invalid, expired, or blacklisted
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/responses/Unauthorized' 
  */
-router.get('/me', protect, authController.getMe);
-// Thêm các route khác: /logout, /refresh-tokens, ...
+router.post('/refresh-tokens', validate(authValidation.refreshTokens), authController.refreshTokens);
+
+module.exports = router;
+
 
 module.exports = router;

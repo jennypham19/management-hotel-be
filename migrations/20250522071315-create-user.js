@@ -12,12 +12,12 @@ module.exports = {
       username: { type: Sequelize.STRING, allowNull: false, unique: true },
       password_hash: { type: Sequelize.STRING, allowNull: false },
       full_name: { type: Sequelize.STRING, allowNull: false },
-      role: { type: Sequelize.STRING, allowNull: false }, // Sẽ thêm CHECK constraint
+      role: { type: Sequelize.STRING, allowNull: false },
       avatar_url: { type: Sequelize.STRING },
       phone_number: {
         type: Sequelize.STRING,
-        unique: true, // Quan trọng
-        allowNull: true, // Hoặc false
+        unique: true, 
+        allowNull: true, 
       },
       employee_code: { type: Sequelize.STRING, unique: true },
       createdAt: {

@@ -2,12 +2,6 @@
 const dotenv = require('dotenv');
 const path = require('path');
 
-// Tải biến môi trường từ file .env
-// Nếu bạn muốn có các file .env khác nhau cho từng môi trường (ví dụ: .env.production, .env.development)
-// bạn có thể dùng logic phức tạp hơn ở đây, ví dụ:
-// const envPath = path.join(__dirname, `../../.env.${process.env.NODE_ENV || 'development'}`);
-// dotenv.config({ path: envPath });
-// Hiện tại, chúng ta dùng .env chung:
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 module.exports = {

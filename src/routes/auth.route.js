@@ -8,17 +8,9 @@ const { protect } = require('../middlewares/auth');
 const router = express.Router();
 /**
  * @openapi
- * tags:
- *   name: Auth
- *   description: Authentication, user registration, and profile management
- */
-
-// JSDOC CHO ENDPOINT /auth/register
-/**
- * @openapi
  * /auth/register:
  *   post:
- *     summary: Register a new user
+ *     summary: Register as user with username
  *     tags: [Auth]
  *     requestBody:
  *       required: true
@@ -28,24 +20,60 @@ const router = express.Router();
  *             $ref: '#/components/schemas/AuthRegisterPayload'
  *     responses:
  *       "201":
- *         description: User registered successfully. Returns user object and auth tokens.
+ *         description: Created
  *         content:
  *           application/json:
  *             schema:
  *               type: object
  *               properties:
  *                 user:
- *                   $ref: '#/components/schemas/User'
+ *                   $ref: '#/components/schemas/User' # Bạn cần định nghĩa schema User (không có password_hash)
  *                 tokens:
  *                   $ref: '#/components/schemas/AuthTokens'
  *       "400":
- *         description: Bad Request (e.g., validation error, username/email taken)
+ *         $ref: '#/components/responses/BadRequest' # Định nghĩa response lỗi chung
+ */
+router.post('/register', validate(authValidation.register), authController.register);
+
+/**
+ * @openapi
+ * /auth/phone-register:
+ *   post:
+ *     summary: Register as user with phone number
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/AuthRegisterWithPhonePayload'
+ *     responses:
+ *       "201":
+ *         description: Created
  *         content:
  *           application/json:
  *             schema:
- *               $ref: '#/components/schemas/Error'
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     user:
+ *                       $ref: '#/components/schemas/User'
+ *                     tokens:
+ *                       $ref: '#/components/schemas/AuthTokens'
+ *       "400":
+ *         $ref: '#/components/responses/BadRequest'
+ *       "409":
+ *         description: Conflict, e.g., phone number already taken or username generation issue.
  */
-router.post('/register', validate(authValidation.register), authController.register);
+router.post('/phone-register', validate(authValidation.registerWithPhone), authController.registerWithPhoneNumber);
+
+
 /**
  * @openapi
  * /auth/login:

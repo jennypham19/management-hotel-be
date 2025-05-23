@@ -1,6 +1,5 @@
 // src/validators/auth.validator.js
 const Joi = require('joi');
-const { userRoles } = require('../config/constants');
 
 /**
  * @openapi
@@ -12,7 +11,6 @@ const { userRoles } = require('../config/constants');
  *         - username
  *         - password
  *         - fullName
- *         - role
  *       properties:
  *         username:
  *           type: string
@@ -26,10 +24,6 @@ const { userRoles } = require('../config/constants');
  *         fullName:
  *           type: string
  *           example: New User Name
- *         role:
- *           type: string
- *           enum: ['admin', 'manager', 'staff']
- *           example: staff
  *         email:
  *           type: string
  *           format: email
@@ -81,8 +75,27 @@ const register = {
     username: Joi.string().required().min(3),
     password: Joi.string().required().min(6),
     fullName: Joi.string().required(),
-    role: Joi.string().required().valid('manager', 'staff', 'admin'), // Thêm admin nếu cần
-    // Thêm các trường khác nếu cần
+    role: Joi.string().valid('manager', 'staff').default('staff'),
+    phone_number: Joi.string().allow(null, '').pattern(/^[0-9]{10,15}$/), 
+  }),
+};
+
+const registerWithPhone = {
+  body: Joi.object().keys({
+    phone_number: Joi.string().required().pattern(/^[0-9]{10,15}$/).messages({ 
+      'string.pattern.base': 'Số điện thoại phải là 10-15 chữ số.',
+      'string.empty': 'Số điện thoại là bắt buộc',
+      'any.required': 'Số điện thoại là bắt buộc',
+    }),
+    password: Joi.string().required().min(6).messages({
+      'string.min': 'Mật khẩu phải có ít nhất 6 ký tự',
+      'string.empty': 'Mật khẩu là bắt buộc',
+      'any.required': 'Mật khẩu là bắt buộc',
+    }),
+    fullName: Joi.string().required().messages({
+      'string.empty': 'Họ và tên là bắt buộc',
+      'any.required': 'Họ và tên là bắt buộc',
+    }),
   }),
 };
 
@@ -97,9 +110,9 @@ const login = {
   };
   
 
-// Thêm validator cho refresh token, forgot password, v.v. nếu cần
 
 module.exports = {
   register,
+  registerWithPhone,
   login,
 };

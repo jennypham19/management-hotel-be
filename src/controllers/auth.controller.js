@@ -6,8 +6,20 @@ const tokenService = require('../services/token.service');
 
 const register = catchAsync(async (req, res) => {
   const user = await authService.register(req.body);
-  const tokens = await tokenService.generateAuthTokens(user);
-  res.status(StatusCodes.CREATED).send({ user, tokens });
+  res.status(StatusCodes.CREATED).send({
+    success: true,
+    message: 'Đăng ký tài khoản thành công. Vui lòng đăng nhập.',
+    data: { user },
+  });
+});
+
+const registerWithPhoneNumber = catchAsync(async (req, res) => {
+  const user = await authService.registerWithPhoneNumber(req.body);
+  res.status(StatusCodes.CREATED).send({
+    success: true,
+    message: 'Đăng ký bằng số điện thoại thành công. Vui lòng đăng nhập.',
+    data: { user },
+  });
 });
 
 const login = catchAsync(async (req, res) => {
@@ -36,6 +48,7 @@ const getMe = catchAsync(async (req, res) => {
 
 module.exports = {
   register,
+  registerWithPhoneNumber,
   login,
   getMe,
 };

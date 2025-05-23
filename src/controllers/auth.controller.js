@@ -49,6 +49,7 @@ const login = catchAsync(async (req, res) => {
 
   const getMe = catchAsync(async (req, res) => {
     res.status(StatusCodes.OK).send({
+      statusCode: StatusCodes.OK,
       success: true,
       message: "User profile fetched successfully",
       data: req.user

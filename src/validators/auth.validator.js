@@ -110,9 +110,62 @@ const login = {
   };
   
 
+const logout = {
+  body: Joi.object().keys({
+    refreshToken: Joi.string().required().messages({
+      'string.empty': 'Refresh token is required',
+      'any.required': 'Refresh token is required',
+    }),
+  }),
+};
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     AuthRefreshTokensPayload:
+ *       type: object
+ *       required:
+ *         - refreshToken
+ *       properties:
+ *         refreshToken:
+ *           type: string
+ *           example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOjMsImlhdCI6MTY3ODg4NjQwMCwiZXhwIjoxNjc5NDkwODAwLCJ0eXBlIjoicmVmcmVzaCIsInJvbGUiOiJzdGFmZiJ9.abcdef..."
+ *           description: The refresh token to be used for generating new tokens.
+ *     AuthTokens:
+ *       type: object
+ *       properties:
+ *         access:
+ *           type: object
+ *           properties:
+ *             token:
+ *               type: string
+ *             expires:
+ *               type: string
+ *               format: date-time
+ *         refresh:
+ *           type: object
+ *           properties:
+ *             token:
+ *               type: string
+ *             expires:
+ *               type: string
+ *               format: date-time
+ */
+const refreshTokens = {
+  body: Joi.object().keys({
+    refreshToken: Joi.string().required().messages({
+      'string.empty': 'Refresh token is required',
+      'any.required': 'Refresh token is required',
+    }),
+  }),
+};
+
 
 module.exports = {
   register,
   registerWithPhone,
   login,
+  logout,
+  refreshTokens
 };

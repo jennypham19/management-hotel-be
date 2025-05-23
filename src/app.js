@@ -14,7 +14,7 @@ const apiRoutes = require('./routes'); // Từ src/routes/index.js
 // Swagger / OpenAPI Documentation imports
 const swaggerJsdoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
-const swaggerOptions = require('./config/swagger.config'); // Từ src/config/swagger.config.js
+const swaggerSpec = require('./config/swagger.config'); 
 
 const app = express();
 
@@ -45,11 +45,10 @@ if (config.env === 'development') { // Chỉ log trong development
 // Swagger / OpenAPI Documentation Route
 // Đảm bảo swaggerOptions đã được định nghĩa chính xác trong swagger.config.js
 try {
-    const specs = swaggerJsdoc(swaggerOptions);
-    app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs, { explorer: true }));
-    logger.info('Swagger UI available at /api-docs');
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, { explorer: true }));
+  logger.info('Swagger UI available at /api-docs');
 } catch (error) {
-    logger.error('Failed to initialize Swagger JSDoc:', error);
+  logger.error('Failed to initialize Swagger UI setup:', error);
 }
 
 

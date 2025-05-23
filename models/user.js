@@ -4,20 +4,17 @@ const { Model } = require('sequelize');
 module.exports = (sequelize, DataTypes) => {
   class User extends Model {
     static associate(models) {
-      // Một User (manager) có thể tạo nhiều Tasks
       User.hasMany(models.Task, {
         foreignKey: 'assigned_by_id',
-        as: 'createdTasks', // Tasks do user này tạo
+        as: 'createdTasks',
       });
-      // Một User (staff) có thể được gán nhiều Tasks
       User.hasMany(models.Task, {
         foreignKey: 'assigned_to_id',
-        as: 'assignedTasks', // Tasks được gán cho user này
+        as: 'assignedTasks',
       });
-      // Một User (staff) có thể tạo nhiều Reports
       User.hasMany(models.Report, {
         foreignKey: 'reported_by_id',
-        as: 'reports', // Reports do user này tạo
+        as: 'reports', 
       });
     }
   }
@@ -39,7 +36,7 @@ module.exports = (sequelize, DataTypes) => {
         validate: { notEmpty: true },
       },
       role: {
-        type: DataTypes.STRING, // Hoặc DataTypes.ENUM('manager', 'staff')
+        type: DataTypes.STRING,
         allowNull: false,
         validate: {
           isIn: {
@@ -55,10 +52,9 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true, 
       },
       employee_code: {
-        type: DataTypes.STRING, // Nullable
+        type: DataTypes.STRING,
         unique: true,
       },
-      // createdAt và updatedAt được Sequelize quản lý
     },
     {
       sequelize,

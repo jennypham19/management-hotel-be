@@ -38,17 +38,41 @@ const login = catchAsync(async (req, res) => {
     });
   });
 
+  const logout = catchAsync(async (req, res) => {
+    const { refreshToken } = req.body;
+    if (!refreshToken) {
+      return res.status(StatusCodes.BAD_REQUEST).send({ success: false, message: 'Refresh token is required' });
+    }
+    await authService.logout(refreshToken);
+    res.status(StatusCodes.OK).send({ success: true, message: 'Logout successful' });
+  });
 
-const getMe = catchAsync(async (req, res) => {
-  // req.user được gán bởi middleware protect
-  res.send(req.user);
+  const getMe = catchAsync(async (req, res) => {
+    res.status(StatusCodes.OK).send({
+      success: true,
+      message: "User profile fetched successfully",
+      data: req.user
+    });
+  });
+
+const refreshTokens = catchAsync(async (req, res) => {
+  const { refreshToken } = req.body; // Lấy refreshToken từ body
+  // Validator Joi sẽ kiểm tra sự tồn tại của refreshToken
+
+  const newTokens = await authService.refreshAuthTokens(refreshToken);
+
+  res.status(StatusCodes.OK).send({
+    success: true,
+    message: 'Tokens refreshed successfully',
+    data: newTokens, // Trả về cặp access token mới và refresh token mới
+  });
 });
-
-// Thêm các controller khác: logout, refreshTokens, ...
 
 module.exports = {
   register,
   registerWithPhoneNumber,
   login,
   getMe,
+  logout,
+  refreshTokens,
 };

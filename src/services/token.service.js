@@ -1,46 +1,91 @@
 // src/services/token.service.js
 const jwt = require('jsonwebtoken');
+const moment = require('moment');
 const { StatusCodes } = require('http-status-codes');
-const moment = require('moment'); // Cần cài đặt: npm install moment
-const config = require('../config');
+const appConfig = require('../config/appConfig');
+const { Token, User } = require('../../models');
 const ApiError = require('../utils/ApiError');
-const { User } = require('../../models'); // Giả sử bạn sẽ có model Token để lưu refresh token
+const { tokenTypes } = require('../config/tokens');
 
-const generateToken = (userId, expires, type, secret = config.jwt.secret) => {
+/**
+ * Generate token
+ * @param {ObjectId} userId
+ * @param {Moment} expires
+ * @param {string} type
+ * @param {string} [secret=appConfig.jwt.secret]
+ * @returns {string}
+ */
+const generateToken = (userId, expires, type, role, username, secret = appConfig.jwt.secret) => {
   const payload = {
     sub: userId,
     iat: moment().unix(),
     exp: expires.unix(),
     type,
+    role,
+    username,
   };
   return jwt.sign(payload, secret);
 };
 
-const verifyToken = async (token, type) => {
-  try {
-    const payload = jwt.verify(token, config.jwt.secret);
-    if (payload.type !== type) {
-      throw new Error('Invalid token type');
-    }
-    // Bạn có thể kiểm tra token trong DB ở đây nếu cần (ví dụ, cho refresh token)
-    // const tokenDoc = await Token.findOne({ token, type, user: payload.sub, blacklisted: false });
-    // if (!tokenDoc) {
-    //   throw new Error('Token not found');
-    // }
-    return payload;
-  } catch (error) {
-    throw new ApiError(StatusCodes.UNAUTHORIZED, 'Token is invalid or expired');
-  }
+/**
+ * Save a token
+ * @param {string} token
+ * @param {ObjectId} userId
+ * @param {Moment} expires
+ * @param {string} type
+ * @param {boolean} [blacklisted=false]
+ * @returns {Promise<Token>}
+ */
+const saveToken = async (token, userId, expires, type, blacklisted = false) => {
+  const tokenDoc = await Token.create({
+    token,
+    user_id: userId,
+    expires: expires.toDate(),
+    type,
+    blacklisted,
+  });
+  return tokenDoc;
 };
 
-const generateAuthTokens = async (user) => {
-  const accessTokenExpires = moment().add(config.jwt.accessExpirationMinutes, 'minutes');
-  const accessToken = generateToken(user.id, accessTokenExpires, 'access');
+/**
+ * Verify token and return token doc (or throw an error if it is not valid)
+ * @param {string} token
+ * @param {string} type
+ * @returns {Promise<Token>}
+ */
+const verifyToken = async (token, type) => {
+  const payload = jwt.verify(token, appConfig.jwt.secret);
+  if (payload.type !== type) {
+    throw new Error('Invalid token type');
+  }
+  const tokenDoc = await Token.findOne({ where: { token, type, user_id: payload.sub, blacklisted: false } });
+  if (!tokenDoc) {
+    throw new Error('Token not found or blacklisted');
+  }
+  return tokenDoc; // Trả về token document (nếu cần thông tin user từ đây) hoặc payload
+};
 
-  const refreshTokenExpires = moment().add(config.jwt.refreshExpirationDays, 'days');
-  const refreshToken = generateToken(user.id, refreshTokenExpires, 'refresh');
-  // Lưu refresh token vào DB (cần tạo model Token)
-  // await saveToken(refreshToken, user.id, refreshTokenExpires, 'refresh');
+
+/**
+ * Generate auth tokens
+ * @param {User} user - Đối tượng user (có thể là JSON hoặc instance)
+ * @returns {Promise<Object>}
+ */
+const generateAuthTokens = async (user) => {
+  const userId = user.id;
+  const userRole = user.role;
+  const userName = user.username;
+
+  if (!userId || !userRole || !userName) {
+    throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, 'User information for token generation is incomplete.');
+  }
+
+  const accessTokenExpires = moment().add(appConfig.jwt.accessExpirationMinutes, 'minutes');
+  const accessToken = generateToken(userId, accessTokenExpires, tokenTypes.ACCESS, userRole, userName);
+
+  const refreshTokenExpires = moment().add(appConfig.jwt.refreshExpirationDays, 'days');
+  const refreshToken = generateToken(userId, refreshTokenExpires, tokenTypes.REFRESH, userRole, userName);
+  await saveToken(refreshToken, userId, refreshTokenExpires, tokenTypes.REFRESH);
 
   return {
     access: {
@@ -54,8 +99,31 @@ const generateAuthTokens = async (user) => {
   };
 };
 
+/**
+ * Xóa (blacklist) một refresh token khỏi DB
+ * @param {string} refreshToken
+ * @returns {Promise}
+ */
+const blacklistRefreshToken = async (refreshToken) => {
+  const tokenDoc = await Token.findOne({
+    where: {
+      token: refreshToken,
+      type: tokenTypes.REFRESH 
+    }
+  });
+  if (!tokenDoc) {
+    throw new ApiError(StatusCodes.NOT_FOUND, 'Refresh token not found');
+  }
+  tokenDoc.blacklisted = true;
+  await tokenDoc.save();
+  return tokenDoc; 
+};
+
+
 module.exports = {
   generateToken,
+  saveToken,
   verifyToken,
   generateAuthTokens,
+  blacklistRefreshToken,
 };

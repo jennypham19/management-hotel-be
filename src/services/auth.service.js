@@ -1,7 +1,7 @@
 // src/services/auth.service.js
 const { StatusCodes } = require('http-status-codes');
 const bcrypt = require('bcryptjs');
-const { User, Sequelize } = require('../../models'); 
+const { User, Sequelize } = require('../../models');
 const tokenService = require('./token.service');
 const ApiError = require('../utils/ApiError');
 
@@ -15,7 +15,7 @@ const register = async (userBody) => {
         throw new ApiError(StatusCodes.BAD_REQUEST, 'Số điện thoại đã được sử dụng');
     }
     const hashedPassword = await bcrypt.hash(userBody.password, 8);
-      const user = await User.create({
+    const user = await User.create({
         ...userBody,
         role: roleToRegister,
         password_hash: hashedPassword
@@ -29,7 +29,7 @@ const register = async (userBody) => {
 const registerWithPhoneNumber = async (userBody) => {
     const { phone_number, password } = userBody;
     const clientFullName = userBody.fullName;
-    const defaultRole = 'staff'; 
+    const defaultRole = 'staff';
 
     if (!clientFullName) {
         throw new ApiError(StatusCodes.BAD_REQUEST, 'Họ và tên (fullName) là bắt buộc.');
@@ -87,8 +87,43 @@ const loginUserWithIdentifierAndPassword = async (identifier, password) => {
     return user;
 };
 
+const logout = async (refreshToken) => {
+    await tokenService.blacklistRefreshToken(refreshToken);
+};
+
+
+const refreshAuthTokens = async (oldRefreshTokenString) => {
+    try {
+      const refreshTokenDoc = await tokenService.verifyToken(oldRefreshTokenString, tokenTypes.REFRESH);
+  
+      const user = await User.findByPk(refreshTokenDoc.user_id);
+      if (!user) {
+        await refreshTokenDoc.destroy();
+        throw new ApiError(StatusCodes.UNAUTHORIZED, 'User associated with this token no longer exists.');
+      }
+      if (user.is_active === false) {
+        await refreshTokenDoc.destroy(); 
+        throw new ApiError(StatusCodes.UNAUTHORIZED, 'User account is deactivated.');
+      }
+  
+      await refreshTokenDoc.destroy(); 
+  
+      // Bước 4: Tạo cặp token mới
+      const userPayloadForToken = { id: user.id, role: user.role, username: user.username };
+      const newTokens = await tokenService.generateAuthTokens(userPayloadForToken); 
+  
+      return newTokens;
+    } catch (error) {
+      if (error instanceof ApiError) throw error; 
+      console.error('Error during token refresh:', error.message);
+      throw new ApiError(StatusCodes.UNAUTHORIZED, 'Failed to refresh token. Please log in again.');
+    }
+  };
+
 module.exports = {
     register,
     registerWithPhoneNumber,
     loginUserWithIdentifierAndPassword,
+    logout,
+    refreshAuthTokens,
 };

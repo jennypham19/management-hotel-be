@@ -1,11 +1,12 @@
 // src/config/swagger.config.js
-const config = require('./index'); // File config chính của bạn (src/config/index.js)
+const config = require('./index'); // Hoặc const appConfig = require('./appConfig');
+const { version } = require('../../package.json'); // Lấy version từ package.json
 
-const swaggerDefinition = {
+const swaggerDefinitionObject = { // Đổi tên để tránh nhầm lẫn với key 'definition' của options
   openapi: '3.0.0',
   info: {
     title: 'Hotel Management API',
-    version: '1.0.0',
+    version: version,
     description:
       'API documentation for the Hotel Management System. This API allows managing rooms, tasks, users, and reports.',
     license: {
@@ -20,64 +21,60 @@ const swaggerDefinition = {
   },
   servers: [
     {
-      url: `http://localhost:${config.port}/api/v1`,
+      url: `http://localhost:${config.port || process.env.PORT || 3002}/api/v1`,
       description: 'Development server (v1)',
     },
-    // Bạn có thể thêm các server khác (staging, production) ở đây
-    // {
-    //   url: `https://your-production-api.com/api/v1`,
-    //   description: 'Production server (v1)',
-    // }
   ],
-  // (Tùy chọn) Định nghĩa các components chung (schemas, securitySchemes)
   components: {
+    // Các components (schemas, responses, securitySchemes) sẽ được swagger-jsdoc
+    // tự động gộp vào từ các file JSDoc được quét trong 'apis'.
+    // Bạn không cần định nghĩa lại User, Error ở đây nếu chúng có trong src/docs/components.js
+    // hoặc các schema payload trong src/validators/*.js.
+    // Tuy nhiên, nếu bạn muốn định nghĩa một số thứ cố định ở đây cũng được.
+    // Ví dụ, securitySchemes có thể đặt ở đây hoặc trong src/docs/components.js
     securitySchemes: {
-      bearerAuth: { // Tên của security scheme, bạn sẽ dùng nó trong JSDoc
+      bearerAuth: {
         type: 'http',
         scheme: 'bearer',
         bearerFormat: 'JWT',
       },
     },
     schemas: {
-      // Định nghĩa các schema chung cho request body hoặc response ở đây
-      // Ví dụ:
-      User: {
-        type: 'object',
-        properties: {
-          id: { type: 'integer', example: 1 },
-          username: { type: 'string', example: 'johndoe' },
-          full_name: { type: 'string', example: 'John Doe' },
-          role: { type: 'string', enum: ['admin', 'manager', 'staff'], example: 'staff' },
-          email: { type: 'string', format: 'email', example: 'john.doe@example.com' },
-          phone_number: { type: 'string', example: '0987654321' },
-          is_active: { type: 'boolean', example: true },
-          // Không bao gồm password_hash
+        // Nếu bạn muốn User và Error được định nghĩa cố định ở đây thay vì trong components.js:
+        /*
+        User: {
+            type: 'object',
+            // ... properties ...
         },
-      },
-      Error: {
-        type: 'object',
-        properties: {
-          success: { type: 'boolean', example: false },
-          message: { type: 'string' },
-          stack: { type: 'string', description: '(Only in development)' },
+        Error: {
+            type: 'object',
+            // ... properties ...
         },
-      },
-      // Thêm các schema khác: Room, Task, LoginPayload, AuthTokens, etc.
+        */
     },
+    responses: {
+        // Tương tự, nếu muốn định nghĩa cố định ở đây:
+        /*
+        Unauthorized: { ... },
+        BadRequest: { ... },
+        */
+    }
   },
-  // (Tùy chọn) Định nghĩa security global (nếu hầu hết API cần xác thực)
-  // security: [
-  //   {
-  //     bearerAuth: []
-  //   }
-  // ],
 };
 
 const options = {
-  swaggerDefinition,
-  // Đường dẫn đến các file API mà swagger-jsdoc sẽ quét JSDoc comments
-  // Thường là các file route của bạn
-  apis: ['./src/routes/*.js', './src/validators/*.js'], // Điều chỉnh cho phù hợp với cấu trúc của bạn
+  definition: swaggerDefinitionObject, // SỬ DỤNG KEY 'definition' và truyền đối tượng định nghĩa ở trên
+  apis: [
+    './src/routes/*.js',         // Quét các file route (nơi có định nghĩa endpoint)
+    './src/validators/*.js',      // Quét các file validator (nơi có định nghĩa schema payload)
+    './src/docs/components.js',   // QUAN TRỌNG: Đảm bảo file này được quét để lấy User, Error, và các response chung
+  ],
 };
 
-module.exports = options;
+const swaggerJsdoc = require('swagger-jsdoc'); // Import swagger-jsdoc
+const swaggerSpec = swaggerJsdoc(options);   // GỌI swaggerJsdoc(options) ĐỂ TẠO SPEC HOÀN CHỈNH
+
+// In ra để kiểm tra cấu trúc của swaggerSpec cuối cùng
+// console.log('Generated Swagger Spec in swagger.config.js:', JSON.stringify(swaggerSpec, null, 2));
+
+module.exports = swaggerSpec; // <<<< QUAN TRỌNG: EXPORT swaggerSpec, KHÔNG PHẢI options

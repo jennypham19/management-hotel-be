@@ -30,8 +30,27 @@ module.exports = {
         password_hash: await bcrypt.hash('anotherStaffPass!', saltRounds),
         full_name: 'Cleaning Staff B',
         role: 'staff',
-        phone_number: '0912345678',
+        phone_number: '0912345675',
         employee_code: 'STF002',
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      {
+        username: 'staff_cleaner_03',
+        password_hash: staffPassword,
+        full_name: 'Cleaning Staff C',
+        role: 'staff',
+        phone_number: '0987654323', 
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      {
+        username: 'staff_cleaner_04',
+        password_hash: await bcrypt.hash('anotherStaffPass!', saltRounds),
+        full_name: 'Cleaning Staff D',
+        role: 'staff',
+        phone_number: '0912345672',
+        employee_code: 'STF003',
         createdAt: new Date(),
         updatedAt: new Date()
       }

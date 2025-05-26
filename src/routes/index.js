@@ -2,6 +2,7 @@
 const express = require('express');
 const authRoute = require('./auth.route'); // Đảm bảo file auth.route.js không có lỗi path
 const roomRoute = require('./room.route');
+const floorRoute = require('./floor.route')
 const config = require('../config');
 const router = express.Router();
 
@@ -17,6 +18,10 @@ const defaultRoutes = [
     path: '/rooms',
     route: roomRoute,
   },
+  {
+    path: '/floors',
+    route: floorRoute,
+  }
 ];
 
 defaultRoutes.forEach((routeEntry) => {

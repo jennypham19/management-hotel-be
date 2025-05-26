@@ -1,0 +1,25 @@
+const { StatusCodes } = require('http-status-codes');
+const bcrypt = require('bcryptjs');
+const { Room } = require('../../models');
+const ApiError = require('../utils/ApiError');
+
+const getRoomsByFloor = async (floorId) => {
+    try {
+        const rooms = await Room.findAll({
+            where: {
+                floor_id:floorId
+            },
+            order:[['room_number', 'ASC']]
+        })
+        if(!rooms || rooms.length === 0){
+            throw new ApiError(StatusCodes.NOT_FOUND, "No room founded by id floor")
+        }
+        return rooms;
+    } catch (error) {
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Get all list rooms is failed")
+    }
+}
+
+module.exports = {
+    getRoomsByFloor,
+};

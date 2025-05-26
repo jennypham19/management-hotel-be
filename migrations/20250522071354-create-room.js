@@ -10,9 +10,15 @@ module.exports = {
         type: Sequelize.INTEGER,
       },
       room_number: { type: Sequelize.STRING, allowNull: false, unique: true },
-      floor: { type: Sequelize.INTEGER },
+      floor_id: { 
+        type: Sequelize.INTEGER,
+        allowNull: false,
+        references: { model: 'Floors', key: 'id'},
+        onUpdate: 'CASCADE',
+        onDelete: 'CASCADE',
+      },
       description: { type: Sequelize.TEXT },
-      status: { type: Sequelize.STRING, allowNull: false, defaultValue: 'dirty' },
+      status: { type: Sequelize.STRING, allowNull: false, defaultValue: 'used' },
       createdAt: {
         allowNull: false,
         type: Sequelize.DATE,
@@ -27,7 +33,7 @@ module.exports = {
     await queryInterface.addConstraint('Rooms', {
       fields: ['status'],
       type: 'check',
-      where: { status: ['clean', 'dirty', 'in_progress', 'maintenance'] },
+      where: { status: ['used','clean', 'dirty', 'in_progress', 'maintenance'] },
       name: 'rooms_status_check_constraint',
     });
   },

@@ -14,6 +14,10 @@ module.exports = (sequelize, DataTypes) => {
         foreignKey: 'room_id',
         as: 'reports',
       });
+      Room.belongsTo(models.Floor,{
+        foreignKey:'floor_id',
+        as:'floor',
+      })
     }
   }
   Room.init(
@@ -24,15 +28,14 @@ module.exports = (sequelize, DataTypes) => {
         unique: true,
         validate: { notEmpty: true },
       },
-      floor: DataTypes.INTEGER, // Nullable
       description: DataTypes.TEXT, // Nullable
       status: {
         type: DataTypes.STRING, // Hoặc ENUM
         allowNull: false,
-        defaultValue: 'dirty',
+        defaultValue: 'used',
         validate: {
           isIn: {
-            args: [['clean', 'dirty', 'in_progress', 'maintenance']],
+            args: [['used','clean', 'dirty', 'in_progress', 'maintenance']],
             msg: 'Invalid room status',
           },
         },

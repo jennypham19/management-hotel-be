@@ -118,3 +118,77 @@
  *       scheme: bearer
  *       bearerFormat: JWT
  */
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *   CreateTaskInput:
+ *     type: object
+ *     required:
+ *       - title
+ *       - notes
+ *       - quantity
+ *       - room_id
+ *     properties:
+ *       title:
+ *         type: string
+ *         example: "Fix sink"
+ *       status:
+ *         type: string
+ *         example: "pending"
+ *       room_id:
+ *         type: integer
+ *         example: 101
+ *       assigned_by_id:
+ *         type: integer
+ *         example: 2
+ *       notes:
+ *         type: string
+ *         example: "Water is leaking"
+ *       quantity:
+ *         type: integer
+ *         example: 1
+ *
+ *   Task:
+ *     type: object
+ *     properties:
+ *       id:
+ *         type: integer
+ *       title:
+ *         type: string
+ *       room_id:
+ *         type: integer
+ *       assigned_to_id:
+ *         type: integer
+ *       assigned_by_id:
+ *         type: integer
+ *       due_date:
+ *         type: string
+ *         format: date-time
+ *       notes:
+ *         type: string
+ *       qr_code_identifier:
+ *         type: string
+ *       qr_code_url:
+ *         type: string
+ *       quantity:
+ *         type: integer
+ *       status:
+ *         type: string
+ *         enum: [pending, in_progress, completed, cancelled]
+ *       started_at:
+ *         type: string
+ *         format: date-time
+ *       completed_at:
+ *         type: string
+ *         format: date-time
+ *       createdAt:
+ *         type: string
+ *         format: date-time
+ *       updatedAt:
+ *         type: string
+ *         format: date-time
+ 
+*/
+

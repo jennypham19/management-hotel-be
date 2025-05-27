@@ -1,4 +1,4 @@
-// models/taskitem.js
+// models/task.js
 'use strict';
 const { Model } = require('sequelize');
 module.exports = (sequelize, DataTypes) => {
@@ -27,6 +27,10 @@ module.exports = (sequelize, DataTypes) => {
       title: {
         type: DataTypes.STRING,
         allowNull: false,
+      },
+      assigned_to_id: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
       },
       quantity: {
         type: DataTypes.INTEGER,
@@ -75,5 +79,6 @@ module.exports = (sequelize, DataTypes) => {
       tableName: 'Tasks',
     }
   );
+
   return Task;
 };

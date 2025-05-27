@@ -28,6 +28,7 @@ module.exports = (sequelize, DataTypes) => {
         unique: true,
         validate: { notEmpty: true },
       },
+      floor_id: DataTypes.INTEGER,
       description: DataTypes.TEXT, // Nullable
       status: {
         type: DataTypes.STRING, // Hoặc ENUM

@@ -5,7 +5,7 @@ module.exports = (sequelize, DataTypes) => {
     class Floor extends Model{
         static associate(models){
             // Một Floor có nhiều phòng
-            Floor.hasMany(models.Task, {
+            Floor.hasMany(models.Room, {
                 foreignKey: 'floor_id',
                 as: 'room'
             })

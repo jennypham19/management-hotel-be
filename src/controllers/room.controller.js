@@ -16,6 +16,17 @@ const getRoomsByFloor = catchAsync (async(req, res) => {
     })
 });
 
+const getRooms = catchAsync (async(req, res) => {
+    const rooms = await roomService.getListRoom();
+    res.status(StatusCodes.OK).send({
+        statusCode: StatusCodes.OK,
+        success: true,
+        message: "List rooms fetched successfully",
+        data: rooms
+    })
+})
+
 module.exports = {
     getRoomsByFloor,
+    getRooms
 };

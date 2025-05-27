@@ -1,27 +1,49 @@
-// models/taskitem.js
+// models/task.js
 'use strict';
 const { Model } = require('sequelize');
 module.exports = (sequelize, DataTypes) => {
-  class TaskItem extends Model {
+  class Task extends Model {
     static associate(models) {
-      TaskItem.belongsTo(models.Task, {
+      Task.hasMany(models.TaskItem, {
         foreignKey: 'task_id',
-        as: 'task',
-        allowNull: false,
-        onDelete: 'CASCADE', // ON DELETE CASCADE
+        as: 'taskitem',
+      });
+      Task.belongsTo(models.Room,{
+        foreignKey:'room_id',
+        as:'room'
+      });
+      Task.belongsTo(models.User,{
+        foreignKey:'assigned_by_id',
+        as:'assignedBy'
+      });
+      Task.belongsTo(models.User,{
+        foreignKey:'assigned_to_id',
+        as:'assignedTo'
       });
     }
   }
-  TaskItem.init(
+  Task.init(
     {
-      task_id: {
+      title: {
+        type: DataTypes.STRING,
+        allowNull: false,
+      },
+      assigned_to_id: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+      },
+      quantity: {
         type: DataTypes.INTEGER,
         allowNull: false,
       },
-      item_description: {
+      qr_code_identifier: {
         type: DataTypes.STRING,
-        allowNull: false,
-        validate: { notEmpty: true },
+        unique: true, 
+        allowNull:true,
+      },
+      qr_code_url: {
+        type: DataTypes.STRING,
+        allowNull: true,
       },
       status: {
         type: DataTypes.STRING,
@@ -29,14 +51,26 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: 'pending',
         validate: {
           isIn: {
-            args: [['pending', 'completed']],
+            args: [['pending', 'in_progress', 'completed', 'cancelled']],
             msg: 'Invalid task item status',
           },
         },
       },
-      order_index: {
-        type: DataTypes.INTEGER,
-        defaultValue: 0,
+      notes: {
+        type: DataTypes.TEXT,
+        allowNull: false,
+      },
+      due_date: {
+        type: DataTypes.DATEONLY,
+        allowNull: true,
+      },
+      started_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      completed_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
       },
     },
     {
@@ -45,5 +79,6 @@ module.exports = (sequelize, DataTypes) => {
       tableName: 'Tasks',
     }
   );
-  return TaskItem;
+
+  return Task;
 };

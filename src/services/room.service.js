@@ -1,6 +1,6 @@
 const { StatusCodes } = require('http-status-codes');
 const bcrypt = require('bcryptjs');
-const { Room } = require('../../models');
+const { Room, Floor } = require('../../models');
 const ApiError = require('../utils/ApiError');
 
 const getRoomsByFloor = async (floorId) => {
@@ -20,6 +20,30 @@ const getRoomsByFloor = async (floorId) => {
     }
 }
 
+const getListRoom = async () => {
+    try {
+        const listRooms = await Room.findAll({
+            include:[
+                {
+                    model: Floor,
+                    as: 'floor'
+                }
+            ]
+        })
+        const rooms = listRooms.map(room => {
+            const newRoom = room.toJSON();
+            return{
+                ...newRoom,
+                floorName: room.floor.name,
+            }
+        })
+        return rooms;
+    } catch (error) {
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, " Get all list room is failed" + error.message);
+    }
+}
+
 module.exports = {
     getRoomsByFloor,
+    getListRoom
 };

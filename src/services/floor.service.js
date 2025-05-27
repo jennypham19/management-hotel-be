@@ -1,5 +1,4 @@
 const { StatusCodes } = require('http-status-codes');
-const bcrypt = require('bcryptjs');
 const { Floor } = require('../../models');
 const ApiError = require('../utils/ApiError');
 

@@ -29,7 +29,7 @@ module.exports = {
         onDelete: 'SET NULL',
       },
       title: { type: Sequelize.STRING, allowNull: false },
-      quantity: {type: Sequelize.STRING, allowNull: false},
+      quantity: {type: Sequelize.INTEGER, allowNull: false},
       qr_code_identifier: { type: Sequelize.STRING, unique: true },
       qr_code_url: { type: Sequelize.STRING }, // STRING cho URL
       status: { type: Sequelize.STRING, allowNull: false, defaultValue: 'pending' },

@@ -28,8 +28,26 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // CORS Configuration
+
+const allowedOrigins = [];
+if (config.env === 'development') {
+  allowedOrigins.push('http://localhost:3000'); // Cho phép local dev
+}
+if (config.corsOriginFe) { // corsOriginFe là biến bạn định nghĩa trong config.js, lấy từ process.env.CORS_ORIGIN_FE
+  // Cho phép nhiều origin nếu CORS_ORIGIN_FE chứa nhiều URL cách nhau bằng dấu phẩy
+  config.corsOriginFe.split(',').forEach(origin => allowedOrigins.push(origin.trim()));
+}
+
 const corsOptions = {
-    origin: 'http://localhost:3000', // CHỈ CHO PHÉP ORIGIN CỦA FRONTEND
+  origin: function (origin, callback) {
+    // Cho phép requests không có origin (ví dụ: mobile apps, curl) HOẶC origin nằm trong danh sách cho phép
+    if (!origin || allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      logger.error(`CORS: Blocked origin - ${origin}. Allowed: ${allowedOrigins.join(', ')}`);
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'timezone'],
     credentials: true,

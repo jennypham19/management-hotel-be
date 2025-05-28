@@ -17,7 +17,9 @@ const getRoomsByFloor = catchAsync (async(req, res) => {
 });
 
 const getRooms = catchAsync (async(req, res) => {
-    const rooms = await roomService.getListRoom();
+    const page = parseInt(req.query.page) || 0;
+    const size = parseInt(req.query.size) || 8;
+    const rooms = await roomService.getListRoom(page, size);
     res.status(StatusCodes.OK).send({
         statusCode: StatusCodes.OK,
         success: true,

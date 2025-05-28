@@ -1,6 +1,5 @@
 const { StatusCodes } = require('http-status-codes');
-const bcrypt = require('bcryptjs');
-const { Room, Floor } = require('../../models');
+const { Room, Floor, Sequelize } = require('../../models');
 const ApiError = require('../utils/ApiError');
 
 const getRoomsByFloor = async (floorId) => {
@@ -20,16 +19,28 @@ const getRoomsByFloor = async (floorId) => {
     }
 }
 
-const getListRoom = async () => {
+const getListRoom = async ({page = 0, limit = 8}) => {
     try {
-        const listRooms = await Room.findAll({
+        const offset = page * limit;
+        const { count, rows: listRooms } = await Room.findAndCountAll({
+            where: Sequelize.literal(`EXISTS (SELECT 1 FROM "Tasks" WHERE "Tasks"."room_id" = "Room"."id")`),
             include:[
                 {
                     model: Floor,
                     as: 'floor'
-                }
-            ]
+                },                
+                // {
+                //     model: Task,
+                //     as: 'tasks',
+                //     required:true,
+                //     attributes: [],
+                // },
+            ],
+            offset,
+            limit,
         })
+
+        const totalPages = Math.ceil(count/limit);
         const rooms = listRooms.map(room => {
             const newRoom = room.toJSON();
             return{
@@ -37,9 +48,15 @@ const getListRoom = async () => {
                 floorName: room.floor.name,
             }
         })
-        return rooms;
+        return {
+            totalCount: count,
+            totalPages,
+            currentPage: page,
+            pageSize: limit,
+            data: rooms,
+        };
     } catch (error) {
-        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, " Get all list room is failed" + error.message);
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, " Get all list room is failed " + error.message);
     }
 }
 

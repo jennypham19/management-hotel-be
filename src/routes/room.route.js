@@ -43,6 +43,8 @@ router.get('/get-list-floor/:floorId/room',roomController.getRoomsByFloor);
 
 router.get('/get-list-room', roomController.getRooms);
 
+router.post('/generate-link', roomController.generateLink);
+
 // router.get('/:roomId', (req, res) => { // Tạm thời bình luận route có param
 //   res.send(`Response for room ${req.params.roomId}`);
 // });

@@ -13,10 +13,11 @@ const createTask = catchAsync(async(req, res) =>{
 })
 
 const getTask = catchAsync(async(req, res) => {
-    const page = parseInt(req.query.page) || 0;
-    const size = parseInt(req.query.size) || 10;
+    const page = parseInt(req.query.page);
+    const size = parseInt(req.query.size);
+    const roomId = req.query.roomId ? parseInt(req.query.roomId) : '';
 
-    const result = await taskService.getPaginatedTasks({ page, size });
+    const result = await taskService.getPaginatedTasks({ page, size, roomId });
     res.status(StatusCodes.OK).send({
         success:true,
         message:"Lấy danh sách công việc thành công",

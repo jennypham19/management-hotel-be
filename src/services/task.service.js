@@ -35,16 +35,22 @@ const createTask = async(taskBody) => {
  
 }
 
-const getPaginatedTasks = async({page = 0, limit = 10}) => {
+const getPaginatedTasks = async({page, size, roomId}) => {
     try {
-        const offset = page * limit;
+        const offset = page * size;
+
+        const whereClause = {};
+        if(roomId){
+            whereClause.room_id = roomId;
+        }
         
         //Đếm tổng số Task
-        const totalCount = await Task.count();
+        const totalCount = await Task.count({where: whereClause});
         const tasks = await Task.findAll({
-            limit,
+            limit: size,
             offset,
             order:[[ 'createdAt', 'DESC']],
+            where: whereClause,
             include: [
                 {
                     model: Room,
@@ -58,7 +64,7 @@ const getPaginatedTasks = async({page = 0, limit = 10}) => {
                 }
             ]
         });
-        const totalPages = Math.ceil(totalCount /limit);
+        const totalPages = Math.ceil(totalCount /size);
         const formattedData = tasks.map(task => {
             const newTask = task.toJSON();
             return {
@@ -72,11 +78,11 @@ const getPaginatedTasks = async({page = 0, limit = 10}) => {
             totalCount,
             totalPages,
             currentPage: page,
-            pageSize:limit,
+            pageSize:size,
             data:formattedData
         }
     } catch (error) {
-        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Get list tasks is failed"  + error.message)
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Get list tasks is failed "  + error.message)
     }
 
 }

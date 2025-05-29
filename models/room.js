@@ -41,6 +41,11 @@ module.exports = (sequelize, DataTypes) => {
           },
         },
       },
+      link_web:{
+        type: DataTypes.TEXT,
+        allowNull:true,
+        unique:true
+      }
     },
     {
       sequelize,

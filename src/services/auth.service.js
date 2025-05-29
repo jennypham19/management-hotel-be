@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const { User, Sequelize } = require('../../models');
 const tokenService = require('./token.service');
 const ApiError = require('../utils/ApiError');
+const { tokenTypes } = require('../config/tokens'); 
 
 const register = async (userBody) => {
     const roleToRegister = userBody.role || 'staff';

@@ -19,6 +19,19 @@ const getRoomsByFloor = async (floorId) => {
     }
 }
 
+const generateLink = async(roomId) => {
+    try{
+        const room = await Room.findByPk(roomId);
+        if(!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
+        const link = `/room/${room.room_number}`;
+        return {
+            link
+        }
+    }catch(error){
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Generate Link is failed");
+    }
+}
+
 const getListRoom = async ({page = 0, limit = 8}) => {
     try {
         const offset = page * limit;
@@ -62,5 +75,6 @@ const getListRoom = async ({page = 0, limit = 8}) => {
 
 module.exports = {
     getRoomsByFloor,
-    getListRoom
+    getListRoom,
+    generateLink
 };

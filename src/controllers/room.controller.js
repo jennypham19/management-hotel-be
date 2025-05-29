@@ -16,6 +16,17 @@ const getRoomsByFloor = catchAsync (async(req, res) => {
     })
 });
 
+const generateLink = catchAsync(async(req, res) => {
+    const { roomId } = req.body;
+    const link = await roomService.generateLink(roomId);
+    res.status(StatusCodes.CREATED).send({
+        statusCode: StatusCodes.CREATED,
+        success: true,
+        message: "Link page by room created successfully",
+        data: link,
+    })
+})
+
 const getRooms = catchAsync (async(req, res) => {
     const page = parseInt(req.query.page) || 0;
     const size = parseInt(req.query.size) || 8;
@@ -30,5 +41,6 @@ const getRooms = catchAsync (async(req, res) => {
 
 module.exports = {
     getRoomsByFloor,
-    getRooms
+    getRooms,
+    generateLink
 };

@@ -20,15 +20,30 @@ const getRoomsByFloor = async (floorId) => {
 }
 
 const generateLink = async(roomId) => {
+    const room = await Room.findByPk(roomId);
+    if(!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
     try{
-        const room = await Room.findByPk(roomId);
-        if(!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
-        const link = `/room/${room.room_number}`;
-        return {
-            link
+        const link_web = `/room/${room.room_number}`;
+        await Room.update({link_web},{
+            where: {
+                id: roomId
+            }
+        });
+        const newRoom = await Room.findByPk(roomId,{
+            include: [
+                {
+                    model: Floor,
+                    as: 'floor'
+                }
+            ]
+        })
+        const formattedData = {
+            ...newRoom.toJSON(),
+            floorName: newRoom?.floor.name
         }
+        return formattedData
     }catch(error){
-        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Generate Link is failed");
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Generate Link is failed " + error.message);
     }
 }
 
@@ -37,6 +52,7 @@ const getListRoom = async ({page = 0, limit = 8}) => {
         const offset = page * limit;
         const { count, rows: listRooms } = await Room.findAndCountAll({
             where: Sequelize.literal(`EXISTS (SELECT 1 FROM "Tasks" WHERE "Tasks"."room_id" = "Room"."id")`),
+            order:[['room_number', 'ASC']],
             include:[
                 {
                     model: Floor,

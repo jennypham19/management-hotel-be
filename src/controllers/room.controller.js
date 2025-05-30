@@ -27,10 +27,22 @@ const generateLink = catchAsync(async(req, res) => {
     })
 })
 
-const getRooms = catchAsync (async(req, res) => {
-    const page = parseInt(req.query.page) || 0;
-    const size = parseInt(req.query.size) || 8;
-    const rooms = await roomService.getListRoom(page, size);
+const getRoomsHasTask = catchAsync (async(req, res) => {
+    const page = parseInt(req.query.page);
+    const size = parseInt(req.query.size);
+    const rooms = await roomService.getListRoomHasTask({page, size});
+    res.status(StatusCodes.OK).send({
+        statusCode: StatusCodes.OK,
+        success: true,
+        message: "List rooms fetched successfully",
+        data: rooms
+    })
+})
+
+const getListRooms = catchAsync (async(req, res) => {
+    const page = parseInt(req.query.page);
+    const size = parseInt(req.query.size);
+    const rooms = await roomService.getListRoom({page, size});
     res.status(StatusCodes.OK).send({
         statusCode: StatusCodes.OK,
         success: true,
@@ -41,6 +53,7 @@ const getRooms = catchAsync (async(req, res) => {
 
 module.exports = {
     getRoomsByFloor,
-    getRooms,
+    getRoomsHasTask,
+    getListRooms,
     generateLink
 };

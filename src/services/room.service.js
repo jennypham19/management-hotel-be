@@ -47,10 +47,12 @@ const generateLink = async(roomId) => {
     }
 }
 
-const getListRoom = async ({page = 0, limit = 8}) => {
+const getListRoomHasTask = async ({page, size}) => {
     try {
-        const offset = page * limit;
+        const offset = page * size;
         const { count, rows: listRooms } = await Room.findAndCountAll({
+            limit: size,
+            offset,
             where: Sequelize.literal(`EXISTS (SELECT 1 FROM "Tasks" WHERE "Tasks"."room_id" = "Room"."id")`),
             order:[['room_number', 'ASC']],
             include:[
@@ -65,11 +67,9 @@ const getListRoom = async ({page = 0, limit = 8}) => {
                 //     attributes: [],
                 // },
             ],
-            offset,
-            limit,
         })
 
-        const totalPages = Math.ceil(count/limit);
+        const totalPages = Math.ceil(count/size);
         const rooms = listRooms.map(room => {
             const newRoom = room.toJSON();
             return{
@@ -81,7 +81,42 @@ const getListRoom = async ({page = 0, limit = 8}) => {
             totalCount: count,
             totalPages,
             currentPage: page,
-            pageSize: limit,
+            pageSize: size,
+            data: rooms,
+        };
+    } catch (error) {
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, " Get all list room has task is failed " + error.message);
+    }
+}
+
+const getListRoom = async ({page, size}) => {
+    try {
+        const offset = page * size;
+        const { count, rows: listRooms } = await Room.findAndCountAll({
+            order:[['room_number', 'ASC']],
+            include:[
+                {
+                    model: Floor,
+                    as: 'floor'
+                },
+            ],
+            limit: size,
+            offset,
+        })
+
+        const totalPages = Math.ceil(count/size);
+        const rooms = listRooms.map(room => {
+            const newRoom = room.toJSON();
+            return{
+                ...newRoom,
+                floorName: room.floor.name,
+            }
+        })
+        return {
+            totalCount: count,
+            totalPages,
+            currentPage: page,
+            pageSize: size,
             data: rooms,
         };
     } catch (error) {
@@ -91,6 +126,7 @@ const getListRoom = async ({page = 0, limit = 8}) => {
 
 module.exports = {
     getRoomsByFloor,
+    getListRoomHasTask,
     getListRoom,
     generateLink
 };

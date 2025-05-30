@@ -41,9 +41,11 @@ const roomController = require('../controllers/room.controller');
  */
 router.get('/get-list-floor/:floorId/room',roomController.getRoomsByFloor);
 
-router.get('/get-list-room', roomController.getRooms);
+router.get('/get-list-room', roomController.getRoomsHasTask);
 
 router.post('/generate-link', roomController.generateLink);
+
+router.get('/get-rooms', roomController.getListRooms);
 
 // router.get('/:roomId', (req, res) => { // Tạm thời bình luận route có param
 //   res.send(`Response for room ${req.params.roomId}`);

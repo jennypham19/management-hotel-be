@@ -16,6 +16,8 @@ const swaggerJsdoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./config/swagger.config'); 
 
+const path = require('path');
+
 const app = express();
 
 // Set security HTTP headers
@@ -73,6 +75,13 @@ try {
 // API routes v1
 app.use('/api/v1', apiRoutes);
 logger.info('API routes mounted under /api/v1');
+
+
+app.use('/api/v1/uploads', express.static(path.join(__dirname,'..', 'uploads'),{
+  setHeaders: (res, path) => {
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    }
+}));
 
 
 // Send back a 404 error for any unknown API request

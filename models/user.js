@@ -35,6 +35,31 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         validate: { notEmpty: true },
       },
+      sex:{
+        type: DataTypes.STRING,
+        allowNull:true,
+      },
+      date_of_birth:{
+        type: DataTypes.DATE,
+        allowNull:true,
+      },
+      position:{
+        type: DataTypes.STRING,
+        allowNull:true,
+      },
+      address_work:{
+        type: DataTypes.TEXT,
+        allowNull:true,
+      },
+      email:{
+        type: DataTypes.STRING,
+        allowNull:true,
+        unique: true,
+      },
+      address:{
+        type: DataTypes.TEXT,
+        allowNull:true,
+      },
       role: {
         type: DataTypes.STRING,
         allowNull: false,

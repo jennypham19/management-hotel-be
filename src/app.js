@@ -77,7 +77,11 @@ app.use('/api/v1', apiRoutes);
 logger.info('API routes mounted under /api/v1');
 
 
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/api/v1/uploads', express.static(path.join(__dirname,'..', 'uploads'),{
+  setHeaders: (res, path) => {
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    }
+}));
 
 
 // Send back a 404 error for any unknown API request

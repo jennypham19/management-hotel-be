@@ -2,6 +2,7 @@ const express = require('express');
 const validate = require('../middlewares/validate');
 const userValidation = require('../validators/user.validator')
 const userController = require('../controllers/user.controller');
+
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage() });
 

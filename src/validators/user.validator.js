@@ -9,6 +9,7 @@ const updatedProfile = {
         address_work: Joi.string().optional(),
         email: Joi.string().optional(),
         address: Joi.string().optional(),
+        avatar_url: Joi.string().optional(),
     })
 }
 

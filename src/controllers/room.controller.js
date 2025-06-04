@@ -1,6 +1,7 @@
 const { StatusCodes } = require('http-status-codes');
 const catchAsync = require('../utils/catchAsync');
 const roomService = require('../services/room.service');
+const ApiError = require('../utils/ApiError');
 
 const getRoomsByFloor = catchAsync (async(req, res) => {
     const floorId = parseInt(req.params.floorId);

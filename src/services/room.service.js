@@ -27,7 +27,7 @@ const generateLink = async (roomIdToGenerate) => { // Đổi tên tham số đ�
     try {
         // Tạo link dựa trên roomIdToGenerate (là ID của phòng)
         // Và theo cấu trúc URL của frontend /display-remote/room/:roomId
-        const new_link_web = `/display-remote/room/${roomIdToGenerate}`; // <<<< THAY ĐỔI Ở ĐÂY
+        const new_link_web = `/room/${roomIdToGenerate}`; // <<<< THAY ĐỔI Ở ĐÂY
 
         const [numberOfAffectedRows] = await Room.update(
             { link_web: new_link_web }, // Dữ liệu cần cập nhật

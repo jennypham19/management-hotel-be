@@ -115,4 +115,12 @@ router.post('/create-task', validate(taskValidation.createTask), taskController.
  */
 router.get('/list-task',  taskController.getTask);
 
+router.get('/rooms/:roomId/process-steps', taskController.getRoomProcessSteps);
+
+router.get('/rooms/:roomId/detailed-daily-tasks', taskController.getDetailedDailyTasks);
+
+router.post('/admin/trigger-rollover', taskController.runRolloverTasks);
+router.post('/admin/trigger-delete-old', taskController.runDeleteOldTasks);
+
+router.patch('/:taskId/status', taskController.updateTaskStatus);
 module.exports = router;

@@ -1,16 +1,16 @@
 'use strict';
-const bcrypt = require('bcryptjs'); // Đảm bảo bạn đã cài đặt: npm install bcryptjs
+const bcrypt = require('bcryptjs');
 
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface, Sequelize) {
     const tableName = 'Users';
-    const saltRounds = 8; // Hoặc 10, 12 tùy bạn
+    const saltRounds = 8; 
 
     const usersToSeed = [
       {
         username: 'main_manager',
-        passwordPlain: 'managerPass123!', // Lưu mật khẩu gốc ở đây để băm
+        passwordPlain: 'managerPass123!', 
         full_name: 'Main Manager',
         role: 'manager',
       },
@@ -31,7 +31,7 @@ module.exports = {
       },
       {
         username: 'staff_cleaner_03',
-        passwordPlain: 'staffPass123!', // Có thể dùng lại passwordPlain nếu muốn cùng pass
+        passwordPlain: 'staffPass123!',
         full_name: 'Cleaning Staff C',
         role: 'staff',
         phone_number: '0987654323',
@@ -65,11 +65,10 @@ module.exports = {
 
         usersToInsert.push({
           ...userDataToInsert,
-          password_hash: hashedPassword, // Đổi tên trường cho phù hợp với DB của bạn
+          password_hash: hashedPassword, 
           createdAt: new Date(),
           updatedAt: new Date()
         });
-        console.log(`User with username ${userData.username} will be inserted.`);
       } else {
         console.log(`User with username ${userData.username} already exists. Skipping.`);
       }
@@ -77,7 +76,6 @@ module.exports = {
 
     if (usersToInsert.length > 0) {
       await queryInterface.bulkInsert(tableName, usersToInsert, {});
-      console.log(`Successfully inserted ${usersToInsert.length} new users.`);
     } else {
       console.log('No new users to insert. Database is up to date with seed data for users.');
     }
@@ -85,13 +83,11 @@ module.exports = {
 
   async down(queryInterface, Sequelize) {
     const tableName = 'Users';
-    // Xóa các user đã được seed dựa trên username
     const usernamesToDelete = ['main_manager', 'staff_cleaner_01', 'staff_cleaner_02', 'staff_cleaner_03', 'staff_cleaner_04'];
     await queryInterface.bulkDelete(tableName, {
       username: {
         [Sequelize.Op.in]: usernamesToDelete
       }
     }, {});
-    console.log('Successfully deleted seeded users.');
   }
 };

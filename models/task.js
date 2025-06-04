@@ -60,6 +60,10 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.TEXT,
         allowNull: false,
       },
+      order_in_process: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+      },
       due_date: {
         type: DataTypes.DATEONLY,
         allowNull: true,

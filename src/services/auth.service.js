@@ -109,14 +109,12 @@ const refreshAuthTokens = async (oldRefreshTokenString) => {
   
       await refreshTokenDoc.destroy(); 
   
-      // Bước 4: Tạo cặp token mới
       const userPayloadForToken = { id: user.id, role: user.role, username: user.username };
       const newTokens = await tokenService.generateAuthTokens(userPayloadForToken); 
   
       return newTokens;
     } catch (error) {
       if (error instanceof ApiError) throw error; 
-      console.error('Error during token refresh:', error.message);
       throw new ApiError(StatusCodes.UNAUTHORIZED, 'Failed to refresh token. Please log in again.');
     }
   };

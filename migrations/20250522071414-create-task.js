@@ -34,6 +34,10 @@ module.exports = {
       qr_code_url: { type: Sequelize.STRING }, // STRING cho URL
       status: { type: Sequelize.STRING, allowNull: false, defaultValue: 'pending' },
       notes: { type: Sequelize.TEXT },
+      order_in_process: {
+        type: Sequelize.INTEGER,
+        allowNull: true, 
+      },
       due_date: { type: Sequelize.DATEONLY }, // DATEONLY
       started_at: { type: Sequelize.DATE }, // TIMESTAMP
       completed_at: { type: Sequelize.DATE }, // TIMESTAMP
@@ -56,7 +60,7 @@ module.exports = {
     });
   },
   async down(queryInterface, Sequelize) {
-    await queryInterface.removeConstraint('Tasks', 'tasks_status_check_constraint');
+    // await queryInterface.removeConstraint('Tasks', 'tasks_status_check_constraint');
     await queryInterface.dropTable('Tasks');
   },
 };

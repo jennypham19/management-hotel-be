@@ -18,13 +18,15 @@ const getRoomsByFloor = catchAsync (async(req, res) => {
 
 const generateLink = catchAsync(async(req, res) => {
     const { roomId } = req.body;
-    const link = await roomService.generateLink(roomId);
-    res.status(StatusCodes.CREATED).send({
-        statusCode: StatusCodes.CREATED,
+    if (!roomId) {
+        throw new ApiError(StatusCodes.BAD_REQUEST, "roomId là bắt buộc.");
+    }
+    const roomWithLink = await roomService.generateLink(roomId); 
+    res.status(StatusCodes.OK).send({
         success: true,
-        message: "Link page by room created successfully",
-        data: link,
-    })
+        message: "Link trang cho phòng được tạo/cập nhật thành công.",
+        data: roomWithLink,
+    });
 })
 
 const getRoomsHasTask = catchAsync (async(req, res) => {

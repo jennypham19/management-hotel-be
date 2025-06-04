@@ -19,33 +19,56 @@ const getRoomsByFloor = async (floorId) => {
     }
 }
 
-const generateLink = async(roomId) => {
-    const room = await Room.findByPk(roomId);
-    if(!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
-    try{
-        const link_web = `/room/${room.room_number}`;
-        await Room.update({link_web},{
-            where: {
-                id: roomId
+const generateLink = async (roomIdToGenerate) => { // Đổi tên tham số để rõ ràng
+    // Không cần tìm room trước nếu bạn chỉ cần roomId để tạo link
+    // const room = await Room.findByPk(roomIdToGenerate);
+    // if(!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
+
+    try {
+        // Tạo link dựa trên roomIdToGenerate (là ID của phòng)
+        // Và theo cấu trúc URL của frontend /display-remote/room/:roomId
+        const new_link_web = `/display-remote/room/${roomIdToGenerate}`; // <<<< THAY ĐỔI Ở ĐÂY
+
+        const [numberOfAffectedRows] = await Room.update(
+            { link_web: new_link_web }, // Dữ liệu cần cập nhật
+            {
+                where: {
+                    id: roomIdToGenerate // Điều kiện cập nhật
+                }
             }
-        });
-        const newRoom = await Room.findByPk(roomId,{
+        );
+
+        if (numberOfAffectedRows === 0) {
+            // Nếu không có dòng nào được cập nhật, có nghĩa là phòng với ID đó không tồn tại
+            throw new ApiError(StatusCodes.NOT_FOUND, "Không tìm thấy phòng để tạo link.");
+        }
+
+        // Lấy lại thông tin phòng đã cập nhật để trả về
+        const updatedRoom = await Room.findByPk(roomIdToGenerate, {
             include: [
                 {
                     model: Floor,
                     as: 'floor'
                 }
             ]
-        })
-        const formattedData = {
-            ...newRoom.toJSON(),
-            floorName: newRoom?.floor.name
+        });
+
+        if (!updatedRoom) { // Kiểm tra lại phòng có tồn tại sau khi update không (dù ít khả năng)
+             throw new ApiError(StatusCodes.NOT_FOUND, "Không tìm thấy phòng sau khi tạo link.");
         }
-        return formattedData
-    }catch(error){
-        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Generate Link is failed " + error.message);
+
+        const plainRoom = updatedRoom.toJSON();
+        const formattedData = {
+            ...plainRoom,
+            floorName: plainRoom.floor ? plainRoom.floor.name : 'N/A'
+        };
+        return formattedData;
+
+    } catch (error) {
+        if (error instanceof ApiError) throw error;
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Tạo Link thất bại: " + error.message);
     }
-}
+};
 
 const getListRoomHasTask = async ({page, size}) => {
     try {

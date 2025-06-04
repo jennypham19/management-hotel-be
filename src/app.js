@@ -17,6 +17,8 @@ const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./config/swagger.config'); 
 
 const path = require('path');
+const { initializeDailyJobs } = require('./jobs/dailyTasks.job.js');
+const { initializeTokenCleanupJobs } = require('./jobs/tokenCleanup.job.js');
 
 const app = express();
 
@@ -76,6 +78,20 @@ try {
 app.use('/api/v1', apiRoutes);
 logger.info('API routes mounted under /api/v1');
 
+if (process.env.NODE_ENV !== 'test') {
+  try {
+    Promise.all([ 
+        initializeDailyJobs(),
+        initializeTokenCleanupJobs()
+    ]).then(() => {
+        logger.info('All cron jobs initialization process started.');
+    }).catch(error => {
+        logger.error('Failed during cron jobs initialization:', error);
+    });
+  } catch (error) {
+    logger.error('Synchronous error initializing cron jobs:', error);
+  }
+}
 
 app.use('/api/v1/uploads', express.static(path.join(__dirname,'..', 'uploads'),{
   setHeaders: (res, path) => {

@@ -3,7 +3,6 @@ const app = require('./app');
 const config = require('./config');
 const logger = require('./config/logger');
 const { sequelize } = require('../models');
-const { scheduleTokenCleanup } = require('./jobs/tokenCleanup.job');
 
 let server;
 
@@ -14,14 +13,6 @@ const startServer = async () => {
 
     server = app.listen(config.port, () => {
       logger.info(`Server listening on port ${config.port} in ${config.env} mode`);
-
-      if (config.env !== 'test') {
-        try {
-            scheduleTokenCleanup(); 
-        } catch (scheduleError) {
-            logger.error('Failed to schedule token cleanup job:', scheduleError);
-        }
-      }
     });
   } catch (error) {
     logger.error('Failed to start server or connect to the database:', error);

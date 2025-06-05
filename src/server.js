@@ -1,18 +1,22 @@
 // src/server.js
+const http = require('http');
 const app = require('./app');
 const config = require('./config');
 const logger = require('./config/logger');
 const { sequelize } = require('../models');
+const { initializeWebSocketServer } = require('./websocket');
 
 let server;
+let httpServer;
 
 const startServer = async () => {
   try {
     await sequelize.authenticate(); 
     logger.info('Database connection successful.');
-
-    server = app.listen(config.port, () => {
-      logger.info(`Server listening on port ${config.port} in ${config.env} mode`);
+    httpServer = http.createServer(app);
+    initializeWebSocketServer(httpServer);
+    httpServer.listen(config.port, () => {
+      logger.info(`Server (HTTP & WebSocket) listening on port ${config.port} in ${config.env || 'development'} mode`);
     });
   } catch (error) {
     logger.error('Failed to start server or connect to the database:', error);
@@ -23,8 +27,8 @@ const startServer = async () => {
 startServer();
 
 const exitHandler = () => {
-  if (server) {
-    server.close(() => {
+  if (httpServer) {
+    httpServer.close(() => {
       logger.info('Server closed');
       process.exit(0); 
     });
@@ -33,33 +37,20 @@ const exitHandler = () => {
   }
 };
 
-const unexpectedErrorHandler = (error) => {
-  logger.error('UNHANDLED ERROR:', error); // Log lỗi ra trước
-  // Không nên gọi exitHandler() trực tiếp ở đây nếu bạn muốn server có cơ hội phục hồi
-  // Hoặc nếu bạn muốn thực hiện các hành động dọn dẹp khác.
-  // Trong trường hợp lỗi nghiêm trọng không thể phục hồi, exitHandler là phù hợp.
-  // Đối với unhandledRejection, không phải lúc nào cũng cần thoát ứng dụng ngay.
-  // Cân nhắc việc chỉ log lỗi và để ứng dụng tiếp tục nếu có thể.
-  // Tuy nhiên, nếu đây là lỗi nghiêm trọng, việc thoát là an toàn nhất.
-  if (server) { // Chỉ cố gắng đóng server nếu nó đã khởi động
-    exitHandler();
-  } else {
-    process.exit(1); // Thoát ngay nếu server chưa khởi động
-  }
+const unexpectedErrorHandler = (error,origin) => {
+  logger.error(`UNHANDLED ${origin}! Shutting down...`);
+  logger.error('UNHANDLED ERROR:', error);
+  exitHandler();
 };
 
 process.on('uncaughtException', (error) => {
-  logger.error('UNCAUGHT EXCEPTION! Shutting down...');
-  logger.error(error);
-  unexpectedErrorHandler(error); 
+  unexpectedErrorHandler(error, 'UNCAUGHT EXCEPTION');
 });
 
 process.on('unhandledRejection', (reason, promise) => {
-  logger.error('UNHANDLED REJECTION! Shutting down...');
+  logger.error('UNHANDLED REJECTION!');
   logger.error('Reason:', reason);
-  logger.error('Promise:', promise);
-
-  unexpectedErrorHandler(reason);
+  unexpectedErrorHandler(reason instanceof Error ? reason : new Error(`Unhandled Rejection: ${reason}`), 'UNHANDLED REJECTION');
 });
 
 process.on('SIGTERM', () => {

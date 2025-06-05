@@ -7,6 +7,7 @@ const taskRoute = require('./task.route');
 const userRoute = require('./user.route');
 const config = require('../config');
 const router = express.Router();
+const roomActionsRoute = require('./roomActions.route');
 
 // Xóa route /hello-from-router-index nếu bạn muốn
 // router.get('/hello-from-router-index', (req, res) => { ... });
@@ -31,7 +32,11 @@ const defaultRoutes = [
   {
     path: '/users',
     route: userRoute,
-  }
+  },
+  {
+    path: '/room-actions',
+    route: roomActionsRoute,
+  },
 ];
 
 defaultRoutes.forEach((routeEntry) => {

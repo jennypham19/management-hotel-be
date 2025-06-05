@@ -19,27 +19,21 @@ const getRoomsByFloor = async (floorId) => {
     }
 }
 
-const generateLink = async (roomIdToGenerate) => { // Đổi tên tham số để rõ ràng
-    // Không cần tìm room trước nếu bạn chỉ cần roomId để tạo link
-    // const room = await Room.findByPk(roomIdToGenerate);
-    // if(!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
+const generateLink = async (roomIdToGenerate) => { 
 
     try {
-        // Tạo link dựa trên roomIdToGenerate (là ID của phòng)
-        // Và theo cấu trúc URL của frontend /display-remote/room/:roomId
-        const new_link_web = `/room/${roomIdToGenerate}`; // <<<< THAY ĐỔI Ở ĐÂY
+        const new_link_web = `/room/${roomIdToGenerate}`;
 
         const [numberOfAffectedRows] = await Room.update(
-            { link_web: new_link_web }, // Dữ liệu cần cập nhật
+            { link_web: new_link_web }, 
             {
                 where: {
-                    id: roomIdToGenerate // Điều kiện cập nhật
+                    id: roomIdToGenerate 
                 }
             }
         );
 
         if (numberOfAffectedRows === 0) {
-            // Nếu không có dòng nào được cập nhật, có nghĩa là phòng với ID đó không tồn tại
             throw new ApiError(StatusCodes.NOT_FOUND, "Không tìm thấy phòng để tạo link.");
         }
 

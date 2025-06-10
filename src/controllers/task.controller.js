@@ -12,17 +12,42 @@ const createTask = catchAsync(async(req, res) =>{
     })
 })
 
-const getTask = catchAsync(async(req, res) => {
+const getListGroupTask = catchAsync(async(req, res) => {
     const page = parseInt(req.query.page);
     const size = parseInt(req.query.size);
-    const roomId = req.query.roomId ? parseInt(req.query.roomId) : '';
 
-    const result = await taskService.getPaginatedTasks({ page, size, roomId });
+    const result = await taskService.getPaginatedListGroupTask({ page, size });
     res.status(StatusCodes.OK).send({
         success:true,
         message:"Lấy danh sách công việc thành công",
         data: { result }
     })
+})
+
+const getTasksByGroupTask = catchAsync(async(req, res) => {
+    const page = parseInt(req.query.page);
+    const size = parseInt(req.query.size);
+    const groupTaskId = req.query.groupTaskId ? parseInt(req.query.groupTaskId) : '';
+
+    const result = await taskService.getPaginatedTasksByGroupTask({ page, size, groupTaskId });
+    res.status(StatusCodes.OK).send({
+        success:true,
+        message:"Lấy danh sách công việc thành công",
+        data: { result }
+    })
+})
+
+const getDetailTask = catchAsync(async(req, res) => {
+    const id = req.query.id ? parseInt(req.query.id): '';
+    const result = await taskService.getDetailTask(id);
+    res.status(StatusCodes.OK).send({
+        success: true,
+        message: "Lấy chi tiết danh sách công việc thành công",
+        data: {
+            result
+        }
+    })
+
 })
 
 const getRoomProcessSteps = async (req, res, next) => {
@@ -106,10 +131,12 @@ const updateTaskStatusController = catchAsync(async (req, res) => {
 
 module.exports = {
     createTask,
-    getTask,
+    getListGroupTask,
     getRoomProcessSteps,
     getDetailedDailyTasks,
     runRolloverTasks: runRolloverTasksController,
     runDeleteOldTasks: runDeleteOldTasksController,
     updateTaskStatus: updateTaskStatusController,
+    getDetailTask,
+    getTasksByGroupTask,
 }

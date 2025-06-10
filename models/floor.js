@@ -7,7 +7,7 @@ module.exports = (sequelize, DataTypes) => {
             // Một Floor có nhiều phòng
             Floor.hasMany(models.Room, {
                 foreignKey: 'floor_id',
-                as: 'room'
+                as: 'floor'
             })
         }
     }

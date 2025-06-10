@@ -1,5 +1,5 @@
 const { StatusCodes } = require('http-status-codes');
-const { Room, Floor, Sequelize } = require('../../models');
+const { Room, Floor, Sequelize, GroupTask } = require('../../models');
 const ApiError = require('../utils/ApiError');
 
 const getRoomsByFloor = async (floorId) => {
@@ -70,19 +70,17 @@ const getListRoomHasTask = async ({page, size}) => {
         const { count, rows: listRooms } = await Room.findAndCountAll({
             limit: size,
             offset,
-            where: Sequelize.literal(`EXISTS (SELECT 1 FROM "Tasks" WHERE "Tasks"."room_id" = "Room"."id")`),
+            where: Sequelize.literal(`EXISTS (SELECT 1 FROM "GroupTasks" WHERE "GroupTasks"."room_id" = "Room"."id")`),
             order:[['room_number', 'ASC']],
             include:[
                 {
                     model: Floor,
                     as: 'floor'
                 },                
-                // {
-                //     model: Task,
-                //     as: 'tasks',
-                //     required:true,
-                //     attributes: [],
-                // },
+                {
+                    model: GroupTask,
+                    as: 'groupTaskByRoom',
+                },
             ],
         })
 
@@ -92,6 +90,12 @@ const getListRoomHasTask = async ({page, size}) => {
             return{
                 ...newRoom,
                 floorName: room.floor.name,
+                taskName: room.groupTaskByRoom.name,
+                due_date: room.groupTaskByRoom.due_date,
+                started_at: room.groupTaskByRoom.started_at,
+                completed_at: room.groupTaskByRoom.completed_at,
+                statusTask: room.groupTaskByRoom.status,
+                idGroupTask: room.groupTaskByRoom.id,
             }
         })
         return {

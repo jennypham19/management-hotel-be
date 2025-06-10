@@ -9,31 +9,18 @@ module.exports = {
         primaryKey: true,
         type: Sequelize.INTEGER,
       },
-      room_id: {
-        type: Sequelize.INTEGER,
-        allowNull: false,
-        references: { model: 'Rooms', key: 'id' },
-        onUpdate: 'CASCADE',
-        onDelete: 'CASCADE', // Hoặc SET NULL tùy nghiệp vụ
-      },
-      assigned_by_id: {
-        type: Sequelize.INTEGER,
-        references: { model: 'Users', key: 'id' },
-        onUpdate: 'CASCADE',
-        onDelete: 'SET NULL',
-      },
-      assigned_to_id: {
-        type: Sequelize.INTEGER,
-        references: { model: 'Users', key: 'id' },
-        onUpdate: 'CASCADE',
-        onDelete: 'SET NULL',
-      },
       title: { type: Sequelize.STRING, allowNull: false },
-      quantity: {type: Sequelize.INTEGER, allowNull: false},
-      qr_code_identifier: { type: Sequelize.STRING, unique: true },
-      qr_code_url: { type: Sequelize.STRING }, // STRING cho URL
+      group_task_id: {
+        type: Sequelize.INTEGER,
+        references: { model: 'GroupTasks', key: 'id' },
+        onUpdate: 'CASCADE',
+        onDelete: 'SET NULL',
+      },
       status: { type: Sequelize.STRING, allowNull: false, defaultValue: 'pending' },
-      notes: { type: Sequelize.TEXT },
+      order_in_process: {
+        type: Sequelize.INTEGER,
+        allowNull: true, 
+      },
       due_date: { type: Sequelize.DATEONLY }, // DATEONLY
       started_at: { type: Sequelize.DATE }, // TIMESTAMP
       completed_at: { type: Sequelize.DATE }, // TIMESTAMP

@@ -4,21 +4,9 @@ const { Model } = require('sequelize');
 module.exports = (sequelize, DataTypes) => {
   class Task extends Model {
     static associate(models) {
-      Task.hasMany(models.TaskItem, {
-        foreignKey: 'task_id',
-        as: 'taskitem',
-      });
-      Task.belongsTo(models.Room,{
-        foreignKey:'room_id',
-        as:'room'
-      });
-      Task.belongsTo(models.User,{
-        foreignKey:'assigned_by_id',
-        as:'assignedBy'
-      });
-      Task.belongsTo(models.User,{
-        foreignKey:'assigned_to_id',
-        as:'assignedTo'
+      Task.belongsTo(models.GroupTask,{
+        foreignKey:'group_task_id',
+        as:'groupTask'
       });
     }
   }
@@ -28,22 +16,9 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING,
         allowNull: false,
       },
-      assigned_to_id: {
-        type: DataTypes.INTEGER,
-        allowNull: true,
-      },
-      quantity: {
+      group_task_id: {
         type: DataTypes.INTEGER,
         allowNull: false,
-      },
-      qr_code_identifier: {
-        type: DataTypes.STRING,
-        unique: true, 
-        allowNull:true,
-      },
-      qr_code_url: {
-        type: DataTypes.STRING,
-        allowNull: true,
       },
       status: {
         type: DataTypes.STRING,
@@ -56,17 +31,13 @@ module.exports = (sequelize, DataTypes) => {
           },
         },
       },
-      notes: {
-        type: DataTypes.TEXT,
-        allowNull: false,
-      },
       order_in_process: {
         type: DataTypes.INTEGER,
-        allowNull: true,
+        allowNull: false,
       },
       due_date: {
         type: DataTypes.DATEONLY,
-        allowNull: true,
+        allowNull: false,
       },
       started_at: {
         type: DataTypes.DATE,

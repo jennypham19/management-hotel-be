@@ -4,11 +4,11 @@ const { Model } = require('sequelize');
 module.exports = (sequelize, DataTypes) => {
   class User extends Model {
     static associate(models) {
-      User.hasMany(models.Task, {
+      User.hasMany(models.GroupTask, {
         foreignKey: 'assigned_by_id',
         as: 'createdTasks',
       });
-      User.hasMany(models.Task, {
+      User.hasMany(models.GroupTask, {
         foreignKey: 'assigned_to_id',
         as: 'assignedTasks',
       });

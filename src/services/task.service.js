@@ -1,67 +1,115 @@
 const { StatusCodes } = require('http-status-codes');
 const ApiError = require('../utils/ApiError');
-const { Task, Room, Sequelize, Floor } = require('../../models');
+const { Task, Room, Sequelize, Floor, GroupTask, sequelize } = require('../../models');
 const { Op } = Sequelize;
 
 
 const createTask = async (taskBody) => {
     const room = await Room.findByPk(taskBody.room_id);
     if (!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
+    const {
+        name,
+        notes, 
+        quantity, 
+        status, 
+        due_date, 
+        assigned_by_id, 
+        room_id, 
+        groupTask = [] // Array của { title, order_in_process, status, due_date }
+    } = taskBody;
+     let transaction; // khai báo bên ngoài try
+
     try {
-        const task = await Task.create(taskBody);
-        const newTask = await Task.findByPk(task.id, {
+        transaction = await sequelize.transaction();
+        //1. Tạo task
+        const task = await GroupTask.create({
+            name,
+            notes,
+            quantity,
+            status,
+            due_date,
+            assigned_by_id,
+            room_id,
+        },{ transaction });
+
+         // 2. Tạo các task item
+        if(Array.isArray(groupTask) && groupTask.length > 0){
+            const itemsToInsert = groupTask.map(item => ({
+                ...item,
+                group_task_id: task.id
+            }))
+            await Task.bulkCreate(itemsToInsert, { transaction });
+        }
+
+        //3. Lấy data trả về lại response
+        const newTask = await GroupTask.findByPk(task.id, {
             include: [
                 {
                     model: Room,
-                    as: 'room',
+                    as: 'groupTaskByRoom',
                     include: [
                         {
                             model: Floor,
                             as: 'floor'
                         }
                     ]
-                }
-            ]
-        })
-        const formattedData = {
-            ...newTask.toJSON(),
-            roomName: `Phòng ` + newTask?.room?.room_number,
-            floorName: newTask?.room?.floor.name
-        }
+                },
+                {
+                    model: Task,
+                    as:'groupTask',
 
-        return formattedData;
+                }
+            ],
+            order: [
+                ['groupTask','order_in_process', 'ASC'],
+            ],
+            transaction
+        })
+
+        const formattedTasks = {
+            ...newTask.toJSON(),
+            roomName: `Phòng ` + newTask.groupTaskByRoom.room_number,
+            floorName: newTask.groupTaskByRoom.floor.name,
+            floor_id: newTask.groupTaskByRoom.floor.id,
+            room: undefined
+        }
+        
+        await transaction.commit();
+        return formattedTasks;
     } catch (error) {
+        if (transaction) await transaction.rollback();
+
+        if (error.name === 'SequelizeValidationError') {
+            console.log('Validation errors:', error.errors);
+        }
         throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Create task is failed " + error.message)
     }
 
 }
 
-const getPaginatedTasks = async ({ page, size, roomId }) => {
+const getPaginatedListGroupTask = async ({ page, size }) => {
     try {
         const offset = page * size;
 
-        const whereClause = {};
-        if (roomId) {
-            whereClause.room_id = roomId;
-        }
-
-        const totalCount = await Task.count({ where: whereClause });
-        const tasks = await Task.findAll({
+        const totalCount = await GroupTask.count();
+        const tasks = await GroupTask.findAll({
             limit: size,
             offset,
-            order: [['createdAt', 'DESC']],
-            where: whereClause,
             include: [
                 {
                     model: Room,
-                    as: 'room',
+                    as: 'groupTaskByRoom',
+                    attributes: ['room_number'],
                     include: [
                         {
                             model: Floor,
                             as: 'floor'
                         }
                     ]
-                }
+                },
+            ],
+            order: [
+                ['groupTaskByRoom', 'room_number', 'ASC']
             ]
         });
         const totalPages = Math.ceil(totalCount / size);
@@ -69,8 +117,10 @@ const getPaginatedTasks = async ({ page, size, roomId }) => {
             const newTask = task.toJSON();
             return {
                 ...newTask,
-                roomName: `Phòng ` + task.room.room_number,
-                floorName: task.room.floor.name
+                roomName: `Phòng ` + task.groupTaskByRoom.room_number,
+                floorName: task.groupTaskByRoom.floor.name,
+                room: undefined,
+                groupTaskByRoom:undefined
             }
 
         })
@@ -87,6 +137,94 @@ const getPaginatedTasks = async ({ page, size, roomId }) => {
 
 }
 
+const getPaginatedTasksByGroupTask = async ({ page, size, groupTaskId }) => {
+    try {
+        const offset = page * size;
+
+        const whereClause = {};
+        if (groupTaskId) {
+            whereClause.group_task_id = groupTaskId;
+        }
+
+        const totalCount = await Task.count({ where: whereClause });
+        const tasks = await Task.findAll({
+            limit: size,
+            offset,
+            where: whereClause,
+            include: [
+                {
+                    model: GroupTask,
+                    as: 'groupTask',
+                }
+            ],
+            order: [
+                ['order_in_process', 'ASC']
+            ]
+        });
+        const totalPages = Math.ceil(totalCount / size);
+        const formattedData = tasks.map(task => {
+            const newTask = task.toJSON();
+            return {
+                ...newTask,
+                groupTask: undefined,
+            }
+
+        })
+        return {
+            totalCount,
+            totalPages,
+            currentPage: page,
+            pageSize: size,
+            data: formattedData
+        }
+    } catch (error) {
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Get list tasks is failed " + error.message)
+    }
+
+}
+
+const getDetailTask = async(taskId) => {
+    try {
+        const task = await GroupTask.findByPk(taskId,{
+            include: [
+                {
+                    model: Room,
+                    as: 'groupTaskByRoom',
+                    attributes: ['room_number'],
+                    include: [
+                        {
+                            model: Floor,
+                            as: 'floor'
+                        }
+                    ]
+                },
+                {
+                    model: Task,
+                    as:'groupTask',
+
+                }
+            ],
+            order: [
+                ['groupTask','order_in_process', 'ASC'],
+            ]
+        });
+        
+        const newTask = task.toJSON();
+
+        const formattedTasks = {
+            ...newTask,
+            roomName: `Phòng ` + task.groupTaskByRoom.room_number,
+            floorName: task.groupTaskByRoom.floor.name,
+            floor_id: task.groupTaskByRoom.floor.id,
+            room: undefined
+        }
+        return formattedTasks;
+    } catch (error) {
+        if(error instanceof ApiError) throw error;
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Lấy chi tiết danh sách công việc thất bại "+ error.message)
+    }
+}
+
 const getTasksAsStepsForRoom = async (roomId, date) => {
     try {
         const roomInfo = await Room.findByPk(roomId, {
@@ -94,20 +232,18 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
         });
         if (!roomInfo) throw new ApiError(StatusCodes.NOT_FOUND, "Phòng không tồn tại");
 
-        const tasksFromDB = await Task.findAll({
+        const tasksFromDB = await GroupTask.findOne({
             where: {
                 room_id: roomId,
                 due_date: date,
-                order_in_process: {
-                    [Sequelize.Op.not]: null
-                }
             },
+            include: [{ model: Task, as: 'groupTask'}],
             order: [
-                ['order_in_process', 'ASC']
+                ['groupTask','order_in_process', 'ASC']
             ]
         });
-
-        if (!tasksFromDB || tasksFromDB.length === 0) {
+        
+        if (!tasksFromDB || !tasksFromDB.groupTask || tasksFromDB.groupTask.length === 0) {
             return {
                 roomNumber: roomInfo.room_number,
                 taskTitlePrefix: "Quy trình phòng",
@@ -116,8 +252,9 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
                 steps: []
             };
         }
-
-        const formattedSteps = tasksFromDB.map(task => {
+        
+        const formattedSteps = tasksFromDB.groupTask.map(task => {
+            
             let completedTimeValue = null;
             if (task.status === 'completed') {
                 completedTimeValue = task.completed_at
@@ -131,6 +268,7 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
                 isCurrent: task.status === 'in_progress',
             };
         });
+        
         let currentFound = false;
         for (let i = 0; i < formattedSteps.length; i++) {
             if (formattedSteps[i].isCurrent && !currentFound) {
@@ -203,14 +341,21 @@ const getDetailedDailyTasksForRoom = async ({ roomId, date, page = 0, size = 100
 
         const offset = page * size;
         const { count, rows: tasksFromDB } = await Task.findAndCountAll({
-            where: whereClause,
             include: [
                 {
-                    model: Room,
-                    as: 'room',
-                    attributes: ['id', 'room_number'],
-                    include: [{ model: Floor, as: 'floor', attributes: ['id', 'name'] }]
+                    model: GroupTask,
+                    as:'groupTask',
+                    where: whereClause,
+                    include:[
+                        {
+                            model: Room,
+                            as: 'groupTaskByRoom',
+                            attributes: ['id', 'room_number'],
+                            include: [{ model: Floor, as: 'floor', attributes: ['id', 'name'] }]
+                        }
+                    ]
                 }
+                
             ],
             order: [
                 ['order_in_process', 'ASC']
@@ -236,7 +381,7 @@ const getDetailedDailyTasksForRoom = async ({ roomId, date, page = 0, size = 100
                 } catch (e) { }
             }
 
-            let durationTextDisplay = `Khoảng ${task.quantity * 15} phút`;
+            let durationTextDisplay = `Khoảng ${2 * 15} phút`;
             if (task.status === 'completed' && task.started_at && task.completed_at) {
                 const diffMs = new Date(task.completed_at).getTime() - new Date(task.started_at).getTime();
                 const diffMins = Math.round(diffMs / 60000);
@@ -267,53 +412,85 @@ const getDetailedDailyTasksForRoom = async ({ roomId, date, page = 0, size = 100
 };
 
 const rolloverOrRecreateTasksForToday = async (targetDateString) => {
+    const transaction = await sequelize.transaction();
     try {
         const previousDay = new Date(targetDateString);
         previousDay.setDate(previousDay.getDate() - 1);
         const previousDateString = previousDay.toISOString().split('T')[0];
-
-        const tasksFromPreviousDay = await Task.findAll({
+        
+        //Lấy GroupTask + Task của ngày hôm trước
+        const groupTasksFromPreviousDay  = await GroupTask.findAll({
             where: {
                 due_date: previousDateString,
             },
-        });
-
-        if (!tasksFromPreviousDay || tasksFromPreviousDay.length === 0) {
+            include: [{ model: Task, as: 'groupTask' }],
+            transaction,
+        })
+        if (!groupTasksFromPreviousDay || groupTasksFromPreviousDay.length === 0) {
+            await transaction.commit();
             return { createdCount: 0, alreadyExistedOrSkippedCount: 0, totalProcessedFromPreviousDay: 0 };
         }
 
         let createdCount = 0;
         let alreadyExistedOrSkippedCount = 0;
 
-        for (const prevTaskInstance of tasksFromPreviousDay) {
-            const prevTask = prevTaskInstance.toJSON();
-            const newTaskDataDefaults = {
-                room_id: prevTask.room_id,
-                title: prevTask.title,
-                quantity: prevTask.quantity,
-                notes: prevTask.notes,
-                status: 'pending', // Reset status
-                due_date: targetDateString, // Đặt due_date là ngày hôm nay
-                order_in_process: prevTask.order_in_process,
-                assigned_by_id: prevTask.assigned_by_id,
-                assigned_to_id: prevTask.assigned_to_id, // Giữ lại người được giao, hoặc reset
-                qr_code_identifier: prevTask.qr_code_identifier, // Cẩn thận nếu trường này là UNIQUE
-                qr_code_url: prevTask.qr_code_url,
-                // started_at, completed_at sẽ là null khi tạo mới
+
+        for(const prevGroupTaskInstance  of groupTasksFromPreviousDay){
+            const prevGroupTask = prevGroupTaskInstance.toJSON();
+            const newGroupTaskDataDefaults = {
+                room_id: prevGroupTask.room_id,
+                assigned_by_id: prevGroupTask.assigned_by_id,
+                name: prevGroupTask.name,
+                quantity: prevGroupTask.quantity,
+                notes: prevGroupTask.notes,
+                status: 'pending', //reset status
+                qr_code_url: null,
+                assigned_to_id: null,
+                due_date: targetDateString, // đặt due_date là ngày hôm nay
             };
 
-            // Sử dụng findOrCreate để tránh tạo trùng nếu cron chạy lại
-            const [task, created] = await Task.findOrCreate({
-                where: { // Điều kiện xác định task đã tồn tại cho ngày hôm nay
-                    room_id: newTaskDataDefaults.room_id,
-                    due_date: newTaskDataDefaults.due_date,
-                    title: newTaskDataDefaults.title,
-                    order_in_process: newTaskDataDefaults.order_in_process, // Quan trọng nếu có
+            const [groupTask, groupCreated] = await GroupTask.findOrCreate({
+                where:{
+                    room_id: newGroupTaskDataDefaults.room_id,
+                    due_date: targetDateString,
+                    name: newGroupTaskDataDefaults.name
                 },
-                defaults: newTaskDataDefaults
+                defaults: newGroupTaskDataDefaults,
+                transaction,
             });
-            if (created) createdCount++; else alreadyExistedOrSkippedCount++;
+
+            if(groupCreated) createdCount++;
+            else alreadyExistedOrSkippedCount++;
+
+            // Sao chép Task nếu chưa có (dựa vào title, order, group_task_id, due_date)
+            for (const prevTaskInstance  of prevGroupTaskInstance.groupTask) {
+                const prevTask  = prevTaskInstance .toJSON();
+                const newTaskDataDefaults = {
+                    title: prevTask.title,
+                    group_task_id: prevGroupTaskInstance.id,
+                    status: 'pending', // Reset status
+                    due_date: targetDateString, // Đặt due_date là ngày hôm nay
+                    order_in_process: prevTask.order_in_process,
+                    // started_at, completed_at sẽ là null khi tạo mới
+                };
+            
+                // Sử dụng findOrCreate để tránh tạo trùng nếu cron chạy lại
+                const [task, created] = await Task.findOrCreate({
+                    where: { // Điều kiện xác định task đã tồn tại cho ngày hôm nay
+                        group_task_id: newTaskDataDefaults.group_task_id,
+                        due_date: newTaskDataDefaults.due_date,
+                        title: newTaskDataDefaults.title,
+                        order_in_process: newTaskDataDefaults.order_in_process,
+                    },
+                    defaults: newTaskDataDefaults,
+                    transaction,
+                });
+                if (created) createdCount++;
+                else alreadyExistedOrSkippedCount++;
+
+            }
         }
+        await transaction.commit();
         return { createdCount, alreadyExistedOrSkippedCount, totalProcessedFromPreviousDay: tasksFromPreviousDay.length };
     } catch (error) { /* ... */ }
 };
@@ -342,6 +519,10 @@ const updateTaskStatus = async (taskId, updatePayload) => {
     if (!task) {
         throw new ApiError(StatusCodes.NOT_FOUND, "Công việc không tồn tại.");
     }
+    const groupTask = await GroupTask.findByPk(task.group_task_id)
+    if (!groupTask) {
+        throw new ApiError(StatusCodes.NOT_FOUND, "Nhóm công việc không tồn tại.");
+    }
 
     const { action, newStatus } = updatePayload;
     let dataToUpdate = {};
@@ -353,10 +534,19 @@ const updateTaskStatus = async (taskId, updatePayload) => {
         if (previousStepOrder > 0) {
             const previousTask = await Task.findOne({
                 where: {
-                    room_id: task.room_id,
                     due_date: task.due_date,
                     order_in_process: previousStepOrder
-                }
+                },
+                include: [
+                    {
+                    model: GroupTask,
+                        as:'groupTask',
+                        where: {
+                            room_id: groupTask.room_id,
+                            due_date: groupTask.due_date,
+                        },
+                    }
+                ],
             });
             if (previousTask && previousTask.status !== 'completed') {
                 throw new ApiError(StatusCodes.BAD_REQUEST, `Vui lòng hoàn thành bước "${previousTask.title}" trước.`);
@@ -384,11 +574,20 @@ const updateTaskStatus = async (taskId, updatePayload) => {
                     if (task.order_in_process) {
                         nextTaskToMakeCurrent = await Task.findOne({
                             where: {
-                                room_id: task.room_id,
                                 due_date: task.due_date,
                                 order_in_process: task.order_in_process + 1,
                                 status: 'pending' 
-                            }
+                            },
+                            include: [
+                                {
+                                model: GroupTask,
+                                    as:'groupTask',
+                                    where: {
+                                        room_id: groupTask.room_id,
+                                        due_date: groupTask.due_date,
+                                    },
+                                }
+                            ],
                         });
                     }
                 }
@@ -471,10 +670,12 @@ const updateTaskStatus = async (taskId, updatePayload) => {
 
 module.exports = {
     createTask,
-    getPaginatedTasks,
+    getPaginatedListGroupTask,
     getTasksAsStepsForRoom,
     getDetailedDailyTasksForRoom,
     rolloverOrRecreateTasksForToday,
     deleteOldTasks,
     updateTaskStatus,
+    getDetailTask,
+    getPaginatedTasksByGroupTask
 }

@@ -59,6 +59,8 @@ const login = catchAsync(async (req, res) => {
 const refreshTokens = catchAsync(async (req, res) => {
   const { refreshToken } = req.body; // Lấy refreshToken từ body
   // Validator Joi sẽ kiểm tra sự tồn tại của refreshToken
+  console.log("refreshToken: ",refreshToken);
+  
 
   const newTokens = await authService.refreshAuthTokens(refreshToken);
 

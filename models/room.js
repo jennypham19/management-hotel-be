@@ -4,10 +4,10 @@ const { Model } = require('sequelize');
 module.exports = (sequelize, DataTypes) => {
   class Room extends Model {
     static associate(models) {
-      // Một Room có thể có nhiều Tasks theo thời gian
-      Room.hasMany(models.Task, {
+      // Một Room có 1 GroupTasks theo thời gian
+      Room.hasOne(models.GroupTask, {
         foreignKey: 'room_id',
-        as: 'tasks',
+        as: 'groupTaskByRoom',
       });
       // Một Room có thể có nhiều Reports
       Room.hasMany(models.Report, {

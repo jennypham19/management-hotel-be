@@ -105,6 +105,8 @@ const generateAuthTokens = async (user) => {
  * @returns {Promise}
  */
 const blacklistRefreshToken = async (refreshToken) => {
+  console.log("refreshToken: ",refreshToken);
+  
   const tokenDoc = await Token.findOne({
     where: {
       token: refreshToken,

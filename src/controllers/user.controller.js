@@ -22,6 +22,18 @@ const handleUpdateProfile = catchAsync(async(req, res) => {
     })
 })
 
+const getProfileUserCreateTaskAttachedRoom = catchAsync(async(req, res) => {
+    const roomId = parseInt(req.query.roomId);
+    const result = await userService.getUserCreateTaskAttachedRoom(roomId);
+    res.status(StatusCodes.OK).send({
+        statusCode: StatusCodes.OK,
+        success: true,
+        message: "Get information user is successfully",
+        data: result
+    })
+})
+
 module.exports = {
-    handleUpdateProfile
+    handleUpdateProfile,
+    getProfileUserCreateTaskAttachedRoom
 };

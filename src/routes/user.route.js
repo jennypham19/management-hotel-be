@@ -10,4 +10,5 @@ const router = express.Router();
 
 router.post('/update-profile/:id', upload.single('avatar_url'), validate(userValidation.updatedProfile), userController.handleUpdateProfile);
 
+router.get('/profile-user', userController.getProfileUserCreateTaskAttachedRoom)
 module.exports = router;

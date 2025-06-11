@@ -3,12 +3,12 @@ const fs = require('fs/promises');
 const { v4: uuidv4}  = require('uuid');
 const ApiError = require('../utils/ApiError');
 const { StatusCodes } = require('http-status-codes');
-const { User, Sequelize } = require('../../models');
+const { User,Room,GroupTask, Sequelize } = require('../../models');
+const { STATUS_CODES } = require('http');
 
 const AVATAR_DIR = path.join(__dirname, '..','..', 'uploads');
 
 const uploadAvatar = async(file) => {
-    console.log("file: ", file);
     
     if(!file) throw ApiError(StatusCodes.NOT_FOUND, "Image is empty");
     const contentType = file.mimetype;
@@ -48,7 +48,47 @@ const updateProfile = async(userId, profileData, file) => {
     }
 }
 
+const getUserCreateTaskAttachedRoom = async(roomId) =>{
+    const room = await Room.findByPk(roomId);
+    if(!room) throw new ApiError(STATUS_CODES.NOT_FOUND, "Không tồn tại phòng");
+    try{
+        const userFromDB = await User.findOne({
+            include:[{
+                model: GroupTask,
+                as: 'assignedBy', // alias định nghĩa tring User -> GroupTask
+                include: [
+                    { 
+                        model: Room, 
+                        as: 'groupTaskByRoom', // alias định nghĩa tring GroupTask -> Room
+                        where:{
+                            id: roomId
+                        }
+                    }
+                ]
+            }]
+        })
+        const userInstance = userFromDB.toJSON();
+        const formatedUser = {
+            id: userInstance.id,
+            username: userInstance.username,
+            full_name: userInstance.full_name,
+            sex: userInstance.sex,
+            date_of_birth: userInstance.date_of_birth,
+            address_work: userInstance.address_work,
+            email: userInstance.email,
+            address: userInstance.address,
+            role: userInstance.role,
+            avatar_url: userInstance.avatar_url,
+            phone_number: userInstance.phone_number
+        }
+        return formatedUser;
+    }catch(error){
+        throw new ApiError(STATUS_CODES.INTERNAL_SERVER_ERROR, "Lấy thông tin người tạo thất bại "+ error.message);
+    }
+}
+
 module.exports = {
     uploadAvatar,
-    updateProfile
+    updateProfile, 
+    getUserCreateTaskAttachedRoom
 }

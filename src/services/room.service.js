@@ -64,7 +64,7 @@ const generateLink = async (roomIdToGenerate) => {
     }
 };
 
-const getListRoomHasTask = async ({page, size}) => {
+const getListRoomHasTask = async ({page, size, date}) => {
     try {
         const offset = page * size;
         const { count, rows: listRooms } = await Room.findAndCountAll({
@@ -79,6 +79,9 @@ const getListRoomHasTask = async ({page, size}) => {
                 },                
                 {
                     model: GroupTask,
+                    where:{
+                        due_date: date
+                    },
                     as: 'groupTaskByRoom',
                 },
             ],

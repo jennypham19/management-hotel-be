@@ -28,8 +28,21 @@ const getTasksByGroupTask = catchAsync(async(req, res) => {
     const page = parseInt(req.query.page);
     const size = parseInt(req.query.size);
     const groupTaskId = req.query.groupTaskId ? parseInt(req.query.groupTaskId) : '';
+    const dateQuery = req.query.dueDate;
+    
+    let date;
+    if (dateQuery) {
+        // Kiểm tra chuỗi hợp lệ theo định dạng YYYY-MM-DD
+        const dateRegex  = /^\d{4}-\d{2}-\d{2}$/;
+        if (!dateRegex .test(dateQuery)) {
+            throw new ApiError(StatusCodes.BAD_REQUEST, "Định dạng ngày không hợp lệ. Vui lòng dùng YYYY-MM-DD.");
+        }
+            date = dateQuery;
+    } else {
+            date = new Date().toISOString().split('T')[0];
+    }
 
-    const result = await taskService.getPaginatedTasksByGroupTask({ page, size, groupTaskId });
+    const result = await taskService.getPaginatedTasksByGroupTask({ page, size, groupTaskId,date });
     res.status(StatusCodes.OK).send({
         success:true,
         message:"Lấy danh sách công việc thành công",

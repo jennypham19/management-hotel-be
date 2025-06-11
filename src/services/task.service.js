@@ -137,14 +137,14 @@ const getPaginatedListGroupTask = async ({ page, size }) => {
 
 }
 
-const getPaginatedTasksByGroupTask = async ({ page, size, groupTaskId }) => {
+const getPaginatedTasksByGroupTask = async ({ page, size, groupTaskId, date }) => {
     try {
         const offset = page * size;
 
-        const whereClause = {};
-        if (groupTaskId) {
-            whereClause.group_task_id = groupTaskId;
-        }
+        const whereClause = {
+            group_task_id : groupTaskId,
+            due_date : date
+        };
 
         const totalCount = await Task.count({ where: whereClause });
         const tasks = await Task.findAll({
@@ -310,6 +310,7 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
 
         return {
             roomNumber: roomInfo.room_number,
+            groupTaskName: tasksFromDB.name,
             taskTitlePrefix: "Quy trình dọn dẹp",
             status: overallProcessStatus,
             currentDate: new Date(date).toLocaleDateString('vi-VN'),
@@ -467,7 +468,7 @@ const rolloverOrRecreateTasksForToday = async (targetDateString) => {
                 const prevTask  = prevTaskInstance .toJSON();
                 const newTaskDataDefaults = {
                     title: prevTask.title,
-                    group_task_id: prevGroupTaskInstance.id,
+                    group_task_id: groupTask.id,
                     status: 'pending', // Reset status
                     due_date: targetDateString, // Đặt due_date là ngày hôm nay
                     order_in_process: prevTask.order_in_process,

@@ -33,7 +33,19 @@ const generateLink = catchAsync(async(req, res) => {
 const getRoomsHasTask = catchAsync (async(req, res) => {
     const page = parseInt(req.query.page);
     const size = parseInt(req.query.size);
-    const rooms = await roomService.getListRoomHasTask({page, size});
+    const dateQuery = req.query.dueDate;
+    let date;
+    if (dateQuery) {
+        // Kiểm tra chuỗi hợp lệ theo định dạng YYYY-MM-DD
+        const dateRegex  = /^\d{4}-\d{2}-\d{2}$/;
+        if (!dateRegex .test(dateQuery)) {
+            throw new ApiError(StatusCodes.BAD_REQUEST, "Định dạng ngày không hợp lệ. Vui lòng dùng YYYY-MM-DD.");
+        }
+            date = dateQuery;
+    } else {
+            date = new Date().toISOString().split('T')[0];
+    }
+    const rooms = await roomService.getListRoomHasTask({page, size, date});
     res.status(StatusCodes.OK).send({
         statusCode: StatusCodes.OK,
         success: true,

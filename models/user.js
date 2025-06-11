@@ -6,11 +6,11 @@ module.exports = (sequelize, DataTypes) => {
     static associate(models) {
       User.hasMany(models.GroupTask, {
         foreignKey: 'assigned_by_id',
-        as: 'createdTasks',
+        as: 'assignedBy',
       });
       User.hasMany(models.GroupTask, {
         foreignKey: 'assigned_to_id',
-        as: 'assignedTasks',
+        as: 'assignedTo',
       });
       User.hasMany(models.Report, {
         foreignKey: 'reported_by_id',

@@ -10,12 +10,6 @@ module.exports = {
         type: Sequelize.INTEGER,
       },
       title: { type: Sequelize.STRING, allowNull: false },
-      group_task_id: {
-        type: Sequelize.INTEGER,
-        references: { model: 'GroupTasks', key: 'id' },
-        onUpdate: 'CASCADE',
-        onDelete: 'SET NULL',
-      },
       status: { type: Sequelize.STRING, allowNull: false, defaultValue: 'pending' },
       order_in_process: {
         type: Sequelize.INTEGER,

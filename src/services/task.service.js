@@ -21,24 +21,74 @@ const createTask = async (taskBody) => {
 
     try {
         transaction = await sequelize.transaction();
-        //1. Tạo task
-        const task = await GroupTask.create({
-            name,
-            notes,
-            quantity,
-            status,
-            due_date,
-            assigned_by_id,
-            room_id,
-        },{ transaction });
+        let task;
+        // Kiểm tra đã trùng task trong room
+        const existingGroupTask = await GroupTask.findOne({
+            where: {
+                room_id: taskBody.room_id,
+            },
+        }, { transaction })
 
-         // 2. Tạo các task item
-        if(Array.isArray(groupTask) && groupTask.length > 0){
+        //Trường hợp đã tạo GroupTasks có gắn với room_id rồi và bị sinh 1 bản ghi giống thế thì kiểm tra sự tồn tại của GroupTasks và update lại GroupTasks,
+        // đồng thời khi add bản ghi mới vào Tasks thì check order_in_process xem có tồn tại không, nếu có thì bắn cảnh báo
+
+        if(existingGroupTask){
+            // 1. Lấy tất cả Tasks đã tồn tại trong GroupTask
+            const existingTask = await Task.findAll({
+                where:{
+                    group_task_id: existingGroupTask.id,
+                }
+            }, { transaction })
+            const existingOrders = new Set(existingTask.map(t => t.order_in_process));
+            // 2. Kiểm tra trùng order_in_process
+            const duplicateOrders = groupTask
+                .map(t => t.order_in_process)
+                .filter((order, index, arr) => arr.indexOf(order) !== index || existingOrders.has(order));
+
+            if (duplicateOrders.length > 0) {
+                throw new ApiError(StatusCodes.BAD_REQUEST, `Đã bị trùng số thứ tự: ${[...new Set(duplicateOrders)].join(", ")}, phòng ${room.room_number}`);
+            }
+        }
+        // Tiếp tục logic tạo mới hoặc update
+        if(existingGroupTask){
+            // update GroupTasks
+            await existingGroupTask.update({
+                name,
+                notes,
+                quantity,
+                status,
+                due_date,
+                assigned_by_id,
+                room_id,
+            }, { transaction });
+
             const itemsToInsert = groupTask.map(item => ({
                 ...item,
-                group_task_id: task.id
-            }))
+                group_task_id: existingGroupTask.id
+            }));
             await Task.bulkCreate(itemsToInsert, { transaction });
+
+            task = existingGroupTask;
+        }else{
+            // 1. Tạo 1 groupTask mới
+            task = await GroupTask.create({
+                name,
+                notes,
+                quantity,
+                status,
+                due_date,
+                assigned_by_id,
+                room_id,
+            },{ transaction });
+
+            // 2. Tạo các task item
+            if(Array.isArray(groupTask) && groupTask.length > 0){
+                const itemsToInsert = groupTask.map(item => ({
+                    ...item,
+                    group_task_id: task.id
+                }))
+                await Task.bulkCreate(itemsToInsert, { transaction });
+            }
         }
 
         //3. Lấy data trả về lại response
@@ -47,6 +97,7 @@ const createTask = async (taskBody) => {
                 {
                     model: Room,
                     as: 'groupTaskByRoom',
+                    attributes: ['room_number'],
                     include: [
                         {
                             model: Floor,
@@ -61,7 +112,7 @@ const createTask = async (taskBody) => {
                 }
             ],
             order: [
-                ['groupTask','order_in_process', 'ASC'],
+                ['groupTaskByRoom','room_number', 'ASC'],
             ],
             transaction
         })
@@ -82,7 +133,105 @@ const createTask = async (taskBody) => {
         if (error.name === 'SequelizeValidationError') {
             console.log('Validation errors:', error.errors);
         }
-        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Create task is failed " + error.message)
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Created task is failed " + error.message)
+    }
+
+}
+
+const updateTask = async(taskId, taskBody) => {
+    const room = await Room.findByPk(taskBody.room_id);
+    if (!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
+    const {
+        name,
+        notes, 
+        quantity, 
+        status, 
+        due_date, 
+        assigned_by_id, 
+        room_id, 
+        groupTask = [] // Array của { title, order_in_process, status, due_date }
+    } = taskBody;
+
+    let transaction; // khai báo bên ngoài try
+    try {
+        transaction = await sequelize.transaction();
+        const groupTaskUpdate = await GroupTask.findByPk(taskId, { transaction });
+        if(!groupTaskUpdate) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại công việc chính");
+
+        // Kiểm tra trùng order_in_process
+        const existingTasks = await Task.findAll({
+             where: { group_task_id: groupTaskUpdate.id },
+        }, { transaction });
+
+        const existingOrders = new Set(existingTasks.map(t => t.order_in_process));
+        const duplicateOrders = groupTask
+            .map(t => t.order_in_process)
+            .filter((order, idx, arr) =>
+                arr.indexOf(order) !== idx || existingOrders.has(order)
+        );
+
+        if (duplicateOrders.length > 0) {
+            throw new ApiError(
+                StatusCodes.BAD_REQUEST,
+                `Trùng số thứ tự: ${[...new Set(duplicateOrders)].join(", ")}, phòng ${room.room_number}`
+            );
+        }
+
+        await groupTaskUpdate.update({
+            name,
+            notes,
+            quantity,
+            status,
+            due_date,
+            assigned_by_id,
+            room_id
+        }, { transaction });
+        
+        // add thêm Task con nếu thêm mới trong update
+        if (Array.isArray(groupTask) && groupTask.length > 0) {
+            const taskItems = groupTask.map((item) => ({
+                ...item,
+                group_task_id: groupTaskUpdate.id,
+            }));
+            await Task.bulkCreate(taskItems, { transaction });
+        }
+
+        //3. Lấy data trả về lại response
+        const newTask = await GroupTask.findByPk(groupTaskUpdate.id, {
+            include: [
+                {
+                    model: Room,
+                    as: 'groupTaskByRoom',
+                    attributes: ['room_number'],
+                    include: [
+                        {
+                            model: Floor,
+                            as: 'floor'
+                        }
+                    ]
+                },
+                {
+                    model: Task,
+                    as:'groupTask',
+
+                }
+            ],
+            order: [
+                ['groupTaskByRoom','room_number', 'ASC'],
+            ],
+            transaction
+        })
+        const formatted = {
+            ...newTask.toJSON(),
+            roomName: `Phòng ${newTask.groupTaskByRoom.room_number}`,
+            floorName: newTask.groupTaskByRoom.floor.name,
+            floor_id: newTask.groupTaskByRoom.floor.id,
+            room: undefined,
+        };
+        await transaction.commit();
+        return formatted;
+    } catch (error) {
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Updated task is failed " + error.message)
     }
 
 }
@@ -678,5 +827,6 @@ module.exports = {
     deleteOldTasks,
     updateTaskStatus,
     getDetailTask,
-    getPaginatedTasksByGroupTask
+    getPaginatedTasksByGroupTask,
+    updateTask
 }

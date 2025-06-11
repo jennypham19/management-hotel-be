@@ -13,6 +13,28 @@ const createTask = {
     })
 };
 
+const updateTask = {
+  body: Joi.object({
+    id: Joi.number().required(),
+    name: Joi.string().required(),
+    notes: Joi.string().required(),
+    quantity: Joi.number().required(),
+    room_id: Joi.number().required(),
+    status: Joi.string().valid('pending', 'in_progress', 'completed', 'cancelled').optional(),
+    due_date: Joi.date().optional(),
+    assigned_by_id: Joi.number().optional(),
+    groupTask: Joi.array().items(
+      Joi.object({
+        title: Joi.string().required(),
+        order_in_process: Joi.number().required(),
+        status: Joi.string().valid('pending', 'in_progress', 'completed', 'cancelled').required(),
+        due_date: Joi.date().optional()
+      }).unknown(true) // 👈 Cho phép các field như id, group_task_id, ...
+    ).optional()
+  }).unknown(true) // 👈 Cho phép field như groupTaskByRoom, roomName, ...
+};
+
 module.exports = {
     createTask,
+    updateTask
 };

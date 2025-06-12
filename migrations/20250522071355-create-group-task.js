@@ -52,7 +52,7 @@ module.exports = {
       fields: ['status'],
       type: 'check',
       where: { status: ['pending', 'in_progress', 'completed', 'cancelled'] },
-      name: 'tasks_status_check_constraint',
+      name: 'group_tasks_status_check_constraint',
     });
   },
 

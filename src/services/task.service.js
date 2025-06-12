@@ -153,8 +153,7 @@ const createTask = async (taskBody) => {
 const updateTask = async(taskId, taskBody) => {
     const room = await Room.findByPk(taskBody.room_id);
     if (!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
-    const groupTaskUpdate = await GroupTask.findByPk(taskId, { transaction });
-    if(!groupTaskUpdate) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại công việc chính");
+
 
     const {
         name,
@@ -171,6 +170,8 @@ const updateTask = async(taskId, taskBody) => {
     
     try {
         transaction = await sequelize.transaction();
+        const groupTaskUpdate = await GroupTask.findByPk(taskId, { transaction });
+        if(!groupTaskUpdate) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại công việc chính");
         // Trường hợp chỉ cập nhật các trường trong GroupTask, không sửa các trường trong Task
         if(Array.isArray(groupTask) && groupTask.length === 0){
             await groupTaskUpdate.update({
@@ -187,7 +188,8 @@ const updateTask = async(taskId, taskBody) => {
             // Lấy dánh sách Task hiện tại trong DB
             const existingTasks = await Task.findAll({
                 where: { group_task_id: groupTaskUpdate.id },
-            }, { transaction });
+                transaction,
+            });
 
             //Tách Task cũ (có id) và Task mới (không có id)
             const existingTaskUpdate = groupTask.filter(el => el.id);
@@ -220,18 +222,19 @@ const updateTask = async(taskId, taskBody) => {
                 room_id
             }, { transaction });
 
-            for(const task of existingTaskUpdate.groupTask){
+            for(const task of existingTaskUpdate){
                 await Task.update(
                     {
                         title: task.title,
                         status: task.status,
                         due_date: task.due_date,
                         order_in_process: task.order_in_process,
+                        group_task_id: task.group_task_id
                     },
                     {
-                        where: {id: task.id}
+                        where: {id: task.id},
+                        transaction 
                     },
-                    { transaction }
                 )
             }
             // Cập nhật GroupTask và Task đã tồn tại
@@ -264,7 +267,7 @@ const updateTask = async(taskId, taskBody) => {
             }
 
             // Tính lại quantity
-            const newQuantity = await Task.count({
+            const newQuantity = await Task.findAll({
                 where: { group_task_id: groupTaskUpdate.id },
                 transaction
             });
@@ -272,7 +275,7 @@ const updateTask = async(taskId, taskBody) => {
             await groupTaskUpdate.update({
                 name,
                 notes,
-                quantity: newQuantity,
+                quantity: newQuantity.length,
                 status,
                 due_date,
                 assigned_by_id,
@@ -280,13 +283,13 @@ const updateTask = async(taskId, taskBody) => {
             }, { transaction });
        
             // add thêm Task con nếu thêm mới trong update
-            if (Array.isArray(groupTask) && groupTask.length > 0) {
-                const taskItems = groupTask.map((item) => ({
-                    ...item,
-                    group_task_id: groupTaskUpdate.id,
-                }));
-                await Task.bulkCreate(taskItems, { transaction });
-            }
+            // if (Array.isArray(groupTask) && groupTask.length > 0) {
+            //     const taskItems = groupTask.map((item) => ({
+            //         ...item,
+            //         group_task_id: groupTaskUpdate.id,
+            //     }));
+            //     await Task.bulkCreate(taskItems, { transaction });
+            // }
         }
 
        

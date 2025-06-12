@@ -15,6 +15,7 @@ const createTask = {
 
 const updateTask = {
   body: Joi.object({
+    group_task_id: Joi.number().optional(),
     id: Joi.number().required(),
     name: Joi.string().required(),
     notes: Joi.string().required(),
@@ -28,7 +29,8 @@ const updateTask = {
         title: Joi.string().required(),
         order_in_process: Joi.number().required(),
         status: Joi.string().valid('pending', 'in_progress', 'completed', 'cancelled').required(),
-        due_date: Joi.date().optional()
+        due_date: Joi.date().optional(),
+        group_task_id: Joi.number().optional()
       }).unknown(true) // 👈 Cho phép các field như id, group_task_id, ...
     ).optional()
   }).unknown(true) // 👈 Cho phép field như groupTaskByRoom, roomName, ...

@@ -113,6 +113,8 @@ router.post('/create-task', validate(taskValidation.createTask), taskController.
  *       "401":
  *         $ref: '#/components/responses/Unauthorized' # Tham chiếu đến response lỗi chung
  */
+router.put('/:groupTaskId/update-task', validate(taskValidation.updateTask), taskController.updateTask);
+
 router.get('/list-group-task',  taskController.getListGroupTask);
 
 router.get('/list-task-by-group-task',  taskController.getTasksByGroupTask);

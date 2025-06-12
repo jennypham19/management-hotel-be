@@ -11,6 +11,15 @@ const createTask = catchAsync(async(req, res) =>{
         data: { task }
     })
 })
+const updateTask = catchAsync(async(req, res) =>{
+    const taskId = parseInt(req.params.groupTaskId)
+    const task = await taskService.updateTask(taskId,req.body);  
+    res.status(StatusCodes.CREATED).send({
+        success: true,
+        message:"Cập nhật công việc thành công",
+        data: { task }
+    })
+})
 
 const getListGroupTask = catchAsync(async(req, res) => {
     const page = parseInt(req.query.page);
@@ -56,9 +65,7 @@ const getDetailTask = catchAsync(async(req, res) => {
     res.status(StatusCodes.OK).send({
         success: true,
         message: "Lấy chi tiết danh sách công việc thành công",
-        data: {
-            result
-        }
+        data: result
     })
 
 })
@@ -152,4 +159,5 @@ module.exports = {
     updateTaskStatus: updateTaskStatusController,
     getDetailTask,
     getTasksByGroupTask,
+    updateTask,
 }

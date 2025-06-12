@@ -1,6 +1,7 @@
 const { StatusCodes } = require('http-status-codes');
 const ApiError = require('../utils/ApiError');
-const { Task, Room, Sequelize, Floor, GroupTask, sequelize } = require('../../models');
+const { Task, Room, Sequelize, Floor, GroupTask,User, sequelize } = require('../../models');
+const logger = require('../config/logger');
 const { Op } = Sequelize;
 
 
@@ -22,7 +23,6 @@ const createTask = async (taskBody) => {
     try {
         transaction = await sequelize.transaction();
         let task;
-        // Kiểm tra đã trùng task trong room
         const existingGroupTask = await GroupTask.findOne({
             where: {
                 room_id: taskBody.room_id,
@@ -762,158 +762,229 @@ const deleteOldTasks = async (daysToKeep = 30) => {
     }
 };
 
-const updateTaskStatus = async (taskId, updatePayload) => {
-    const task = await Task.findByPk(taskId);
-    if (!task) {
-        throw new ApiError(StatusCodes.NOT_FOUND, "Công việc không tồn tại.");
-    }
-    const groupTask = await GroupTask.findByPk(task.group_task_id)
-    if (!groupTask) {
-        throw new ApiError(StatusCodes.NOT_FOUND, "Nhóm công việc không tồn tại.");
-    }
+const updateTaskStatus = async (childTaskId, updatePayload) => {
+    const transaction = await sequelize.transaction();
+    let successfullyCommitted = false;
 
-    const { action, newStatus } = updatePayload;
-    let dataToUpdate = {};
-    const now = new Date();
-    let nextTaskToMakeCurrent = null;
+    try {
+        const { action, userId } = updatePayload; // `userId` của người thực hiện hành động
+        const now = new Date();
 
-    if (task.order_in_process && (action === 'start' || action === 'complete')) {
-        const previousStepOrder = task.order_in_process - 1;
-        if (previousStepOrder > 0) {
-            const previousTask = await Task.findOne({
-                where: {
-                    due_date: task.due_date,
-                    order_in_process: previousStepOrder
-                },
+        // 1. Lấy Task con (bước) và GroupTask cha của nó
+        const childTaskToUpdate = await Task.findByPk(childTaskId, {
+            include: [{
+                model: GroupTask,
+                as: 'groupTask', // Phải khớp với alias trong Task.associate
+                required: true,  // Task con phải thuộc một GroupTask
                 include: [
-                    {
-                    model: GroupTask,
-                        as:'groupTask',
-                        where: {
-                            room_id: groupTask.room_id,
-                            due_date: groupTask.due_date,
-                        },
-                    }
-                ],
-            });
-            if (previousTask && previousTask.status !== 'completed') {
-                throw new ApiError(StatusCodes.BAD_REQUEST, `Vui lòng hoàn thành bước "${previousTask.title}" trước.`);
+                    { model: Room, as: 'groupTaskByRoom', include: [{ model: Floor, as: 'floor' }] },
+                    { model: User, as: 'assignedTo', attributes: ['id', 'full_name', 'email'] }
+                ]
+            }],
+            transaction
+        });
+
+        if (!childTaskToUpdate) {
+            throw new ApiError(StatusCodes.NOT_FOUND, `Công việc (bước) với ID ${childTaskId} không tồn tại.`);
+        }
+        if (!childTaskToUpdate.groupTask) { // Trường hợp hiếm nếu include lỗi
+            throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Công việc này không liên kết với nhóm công việc nào.");
+        }
+
+        const groupTaskInstance = childTaskToUpdate.groupTask;
+
+        // 2. KIỂM TRA ĐIỀU KIỆN THỨ TỰ (NẾU TASK CON CÓ order_in_process)
+        if (typeof childTaskToUpdate.order_in_process === 'number' && (action === 'start' || action === 'completed')) {
+            const previousStepOrder = childTaskToUpdate.order_in_process - 1;
+            if (previousStepOrder > 0) {
+                const previousChildTask = await Task.findOne({
+                    where: {
+                        group_task_id: groupTaskInstance.id,
+                        order_in_process: previousStepOrder,
+                        due_date: childTaskToUpdate.due_date
+                    },
+                    transaction
+                });
+                if (previousChildTask && previousChildTask.status !== 'completed') {
+                    throw new ApiError(StatusCodes.BAD_REQUEST, `Vui lòng hoàn thành bước "${previousChildTask.title}" trước khi thực hiện bước "${childTaskToUpdate.title}".`);
+                }
             }
         }
-    }
 
-    if (action) {
+        // 3. XỬ LÝ ACTION VÀ CHUẨN BỊ DỮ LIỆU CẬP NHẬT CHO TASK CON
+        let dataToUpdateForChildTask = {};
+        let nextChildTaskToStart = null;
+
         switch (action) {
             case 'start':
-                if (task.status === 'pending') {
-                    dataToUpdate.status = 'in_progress';
-                    dataToUpdate.started_at = task.started_at || now;
+                if (['pending', 'waiting'].includes(childTaskToUpdate.status)) {
+                    dataToUpdateForChildTask.status = 'in_progress';
+                    dataToUpdateForChildTask.started_at = childTaskToUpdate.started_at || now;
+                } else if (childTaskToUpdate.status === 'completed') { 
+                    dataToUpdateForChildTask.status = 'in_progress';
+                    dataToUpdateForChildTask.started_at = now;
+                    dataToUpdateForChildTask.completed_at = null;
+                } else if (childTaskToUpdate.status === 'in_progress') {
+                    logger.warn(`[TASK_SERVICE] Task ${childTaskId} is already 'in_progress'. 'start' action called.`);
                 } else {
-                    if (task.status === 'in_progress') dataToUpdate.started_at = task.started_at || now;
+                    throw new ApiError(StatusCodes.BAD_REQUEST, `Không thể bắt đầu công việc với trạng thái hiện tại: ${childTaskToUpdate.status}.`);
                 }
                 break;
             case 'completed':
-                if (task.status === 'in_progress' || task.status === 'pending') {
-                    dataToUpdate.status = 'completed';
-                    dataToUpdate.completed_at = now;
-                    if (!task.started_at) {
-                        dataToUpdate.started_at = now;
-                    }
-                    if (task.order_in_process) {
-                        nextTaskToMakeCurrent = await Task.findOne({
+                if (['in_progress', 'pending'].includes(childTaskToUpdate.status)) {
+                    dataToUpdateForChildTask.status = 'completed';
+                    dataToUpdateForChildTask.completed_at = now;
+                    if (!childTaskToUpdate.started_at) dataToUpdateForChildTask.started_at = now;
+
+                    if (typeof childTaskToUpdate.order_in_process === 'number') {
+                        nextChildTaskToStart = await Task.findOne({
                             where: {
-                                due_date: task.due_date,
-                                order_in_process: task.order_in_process + 1,
-                                status: 'pending' 
+                                group_task_id: groupTaskInstance.id,
+                                order_in_process: childTaskToUpdate.order_in_process + 1,
+                                status: 'pending',
+                                due_date: childTaskToUpdate.due_date
                             },
-                            include: [
-                                {
-                                model: GroupTask,
-                                    as:'groupTask',
-                                    where: {
-                                        room_id: groupTask.room_id,
-                                        due_date: groupTask.due_date,
-                                    },
-                                }
-                            ],
+                            transaction
                         });
                     }
+                } else if (childTaskToUpdate.status === 'completed') {
+                    logger.warn(`[TASK_SERVICE] Task ${childTaskId} is already 'completed'. 'complete' action ignored.`);
+                } else {
+                    throw new ApiError(StatusCodes.BAD_REQUEST, `Không thể hoàn thành công việc với trạng thái hiện tại: ${childTaskToUpdate.status}.`);
                 }
                 break;
-            case 'cancel': 
-                if (task.status === 'in_progress') {
-                    dataToUpdate.status = 'pending';
-                    dataToUpdate.started_at = null; 
-                    dataToUpdate.completed_at = null;
-                } else if (task.status === 'pending') {
-                    console.warn(`Task ${taskId} is already pending. Cancel action might be redundant.`);
+            case 'cancel':
+                if (['in_progress', 'waiting'].includes(childTaskToUpdate.status)) {
+                    dataToUpdateForChildTask.status = 'pending';
+                    dataToUpdateForChildTask.started_at = null;
+                    dataToUpdateForChildTask.completed_at = null;
+                } else if (childTaskToUpdate.status === 'pending') {
+                    logger.warn(`[TASK_SERVICE] Task ${childTaskId} is already 'pending'. 'cancel' action might be redundant.`);
                 }
                 break;
             default:
                 throw new ApiError(StatusCodes.BAD_REQUEST, `Hành động '${action}' không được hỗ trợ.`);
         }
-    } else if (newStatus) {
-        const allowedStatuses = Task.getAttributes().status.validate.isIn.args[0];
-        if (!allowedStatuses.includes(newStatus)) {
-            throw new ApiError(StatusCodes.BAD_REQUEST, `Trạng thái '${newStatus}' không hợp lệ.`);
-        }
-        dataToUpdate.status = newStatus;
-        if (newStatus === 'in_progress' && !task.started_at) dataToUpdate.started_at = now;
-        if (newStatus === 'completed') {
-            if (!task.started_at) dataToUpdate.started_at = now;
-            if (!task.completed_at) dataToUpdate.completed_at = now;
-        }
-    } else {
-        throw new ApiError(StatusCodes.BAD_REQUEST, "Cần cung cấp 'action' hoặc 'status' để cập nhật.");
-    }
 
-    let hasChanges = false;
-    for (const key in dataToUpdate) {
-        if (task[key] !== dataToUpdate[key]) {
-            if (dataToUpdate[key] instanceof Date && task[key] instanceof Date) {
-                if (dataToUpdate[key].getTime() !== task[key].getTime()) {
-                    hasChanges = true;
-                    break;
+        // 4. CẬP NHẬT TASK CON NẾU CÓ THAY ĐỔI
+        if (Object.keys(dataToUpdateForChildTask).length > 0) {
+            await childTaskToUpdate.update(dataToUpdateForChildTask, { transaction });
+        }
+
+        // 5. CẬP NHẬT GROUPTASK CHA (status, assigned_to_id, started_at, completed_at)
+        let dataToUpdateForGroupTask = {};
+        if (userId) {
+            dataToUpdateForGroupTask.assigned_to_id = userId;
+        }
+
+        const allChildTasksOfGroup = await Task.findAll({
+            where: { group_task_id: groupTaskInstance.id, due_date: groupTaskInstance.due_date },
+            attributes: ['status'],
+            transaction
+        });
+
+        if (allChildTasksOfGroup.length > 0) {
+            const allCompleted = allChildTasksOfGroup.every(ct => ct.status === 'completed');
+            const anyInProgress = allChildTasksOfGroup.some(ct => ct.status === 'in_progress');
+            const anyStarted = allChildTasksOfGroup.some(ct => ct.status === 'in_progress' || ct.status === 'completed');
+
+            if (allCompleted) {
+                dataToUpdateForGroupTask.status = 'completed';
+                if (!groupTaskInstance.completed_at) dataToUpdateForGroupTask.completed_at = now; 
+                if (!groupTaskInstance.started_at) dataToUpdateForGroupTask.started_at = now;
+            } else if (anyInProgress || anyStarted) { 
+                if (groupTaskInstance.status !== 'completed') { 
+                    dataToUpdateForGroupTask.status = 'in_progress';
                 }
-            } else if (dataToUpdate[key] === null && task[key] !== null) {
-                hasChanges = true;
-                break;
+                if (!groupTaskInstance.started_at) dataToUpdateForGroupTask.started_at = now;
+            } else { // Tất cả là pending hoặc cancelled
+                if (groupTaskInstance.status !== 'completed') {
+                    dataToUpdateForGroupTask.status = 'pending';
+                }
             }
-            else if (task[key] !== dataToUpdate[key]) {
-                hasChanges = true;
-                break;
+        } else { // Không có task con nào, GroupTask nên là pending
+            dataToUpdateForGroupTask.status = 'pending';
+            dataToUpdateForGroupTask.started_at = null;
+            dataToUpdateForGroupTask.completed_at = null;
+        }
+
+        if (Object.keys(dataToUpdateForGroupTask).length > 0) {
+            await groupTaskInstance.update(dataToUpdateForGroupTask, { transaction });
+        }
+
+        // 6. (TÙY CHỌN) TỰ ĐỘNG START TASK CON TIẾP THEO
+        if (nextChildTaskToStart && nextChildTaskToStart.status === 'pending') {
+            await nextChildTaskToStart.update({ status: 'in_progress', started_at: now }, { transaction });
+            logger.info(`[TASK_SERVICE] Next Task ${nextChildTaskToStart.id} automatically set to in_progress.`);
+        }
+
+        await transaction.commit();
+        successfullyCommitted = true;
+
+        // 7. TRẢ VỀ TASK CON ĐÃ CẬP NHẬT (với thông tin đầy đủ từ DB sau commit)
+        const finalResultTask = await Task.findByPk(childTaskId, {
+            include: [
+                {
+                    model: GroupTask,
+                    as: 'groupTask',
+                    include: [
+                        { model: Room, as: 'groupTaskByRoom', include: [{ model: Floor, as: 'floor' }] },
+                        { model: User, as: 'assignedTo', attributes: ['id', 'full_name', 'email'] }
+                    ]
+                }
+            ]
+        });
+
+        if (!finalResultTask) {
+            logger.error(`[CRITICAL_ERROR_AFTER_COMMIT] Task ${childTaskId} was updated and committed, but could not be refetched.`);
+            throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Lỗi nghiêm trọng: Không thể truy xuất dữ liệu sau khi cập nhật.");
+        }
+
+        const plainTask = finalResultTask.toJSON();
+        let startTimeDisplay = "00:00";
+        if (plainTask.started_at) {
+            try { startTimeDisplay = new Date(plainTask.started_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) {}
+        }
+        // Giả sử Task con không có 'quantity', lấy từ GroupTask nếu cần cho durationText
+        const taskQuantity = plainTask.quantity || plainTask.groupTask?.quantity || 1;
+        let durationTextDisplay = `Khoảng ${taskQuantity * 15} phút`;
+        if (plainTask.status === 'completed' && plainTask.started_at && plainTask.completed_at) {
+            const diffMs = new Date(plainTask.completed_at).getTime() - new Date(plainTask.started_at).getTime();
+            if (diffMs >= 0) {
+                const diffMins = Math.round(diffMs / 60000);
+                durationTextDisplay = `Trong ${diffMins} phút`;
+            } else { durationTextDisplay = "N/A"; }
+        }
+
+        return {
+            id: plainTask.id,
+            title: plainTask.title,
+            status: plainTask.status,
+            startTime: startTimeDisplay,
+            durationText: durationTextDisplay,
+            order_in_process: plainTask.order_in_process,
+            groupTaskId: plainTask.groupTask?.id,
+            groupTaskName: plainTask.groupTask?.name,
+            groupTaskStatus: plainTask.groupTask?.status,
+            roomId: plainTask.groupTask?.groupTaskByRoom?.id,
+            roomNumber: plainTask.groupTask?.groupTaskByRoom?.room_number,
+            floorName: plainTask.groupTask?.groupTaskByRoom?.floor?.name,
+            assignedTo: plainTask.groupTask?.assignedToUser?.fullName || null,
+        };
+
+    } catch (error) {
+        if (transaction && !successfullyCommitted && !transaction.finished && transaction.connection) {
+            try {
+                await transaction.rollback();
+                logger.info(`[TRANSACTION] Rolled back transaction for updateTaskStatus on childTask ${childTaskId}.`);
+            } catch (rollbackError) {
+                logger.error(`[TRANSACTION] Error rolling back transaction for childTask ${childTaskId}:`, rollbackError);
             }
         }
+        logger.error(`[TASK_SERVICE_UPDATE_STATUS] Error for childTask ${childTaskId}:`, error.message, error.stack);
+        if (error instanceof ApiError) throw error;
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, `Lỗi khi cập nhật trạng thái công việc: ${error.message}`);
     }
-
-    if (!hasChanges && Object.keys(dataToUpdate).length > 0) { 
-        const plainTask = task.toJSON();
-         return {
-            ...plainTask,
-            roomName: task.Room ? `Phòng ${task.Room.room_number}` : (await task.getRoom())?.room_number ? `Phòng ${(await task.getRoom()).room_number}` : 'N/A',
-            floorName: task.Room?.Floor ? task.Room.Floor.name : ((await task.getRoom())?.Floor) ? (await task.getRoom()).Floor.name : 'N/A',
-        };
-    }
-
-    if (Object.keys(dataToUpdate).length > 0) {
-        await task.update(dataToUpdate);
-    }
-
-    const updatedTaskWithDetails = await Task.findByPk(taskId, {
-        include: [
-            {
-                model: Room,
-                as: 'room',
-                include: [{ model: Floor, as: 'floor' }]
-            }
-        ]
-    });
-    const plainUpdatedTask = updatedTaskWithDetails.toJSON();
-    return {
-        ...plainUpdatedTask,
-        roomName: plainUpdatedTask.room ? `Phòng ${plainUpdatedTask.room.room_number}` : 'N/A',
-        floorName: plainUpdatedTask.room && plainUpdatedTask.room.floor ? plainUpdatedTask.room.floor.name : 'N/A',
-    };
 };
 
 module.exports = {

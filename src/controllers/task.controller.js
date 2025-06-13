@@ -70,6 +70,36 @@ const getDetailTask = catchAsync(async(req, res) => {
 
 })
 
+const getListTaskByGroupTaskAndRoomPerformedStaff = async (req, res, next) => {
+    try {
+        const { roomId } = req.params;
+        const dateQuery = req.query.date;
+        const page = parseInt(req.query.page) || 0;
+        const size = parseInt(req.query.size) || 10; 
+
+        let date;
+        if (dateQuery) {
+            const parsedDate = new Date(dateQuery);
+            if (isNaN(parsedDate.getTime())) {
+                throw new ApiError(StatusCodes.BAD_REQUEST, "Định dạng ngày không hợp lệ. Vui lòng dùng YYYY-MM-DD.");
+            }
+            date = parsedDate.toISOString().split('T')[0];
+        } else {
+            date = new Date().toISOString().split('T')[0];
+        }
+
+        const lisTasksData = await taskService.getPaginatedListTaskByGroupTaskAndRoomPerformedStaff({ roomId, date, page, size });
+
+        res.status(StatusCodes.OK).json({
+            success: true,
+            message: "Lấy danh sách công việc chi tiết trong ngày thành công.",
+            data: lisTasksData
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 const getRoomProcessSteps = async (req, res, next) => {
     try {
         const { roomId } = req.params;
@@ -97,6 +127,7 @@ const getRoomProcessSteps = async (req, res, next) => {
         next(error);
     }
 };
+
 
 const getDetailedDailyTasks = async (req, res, next) => {
     try {
@@ -160,4 +191,5 @@ module.exports = {
     getDetailTask,
     getTasksByGroupTask,
     updateTask,
+    getListTaskByGroupTaskAndRoomPerformedStaff
 }

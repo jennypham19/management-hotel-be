@@ -194,6 +194,9 @@ const updateTask = async(taskId, taskBody) => {
             //Tách Task cũ (có id) và Task mới (không có id)
             const existingTaskUpdate = groupTask.filter(el => el.id);
             const newTasks = groupTask.filter(el =>  !el.id);
+
+            //Tách ID từ client gửi lên
+            const incomingTaskIds = new Set(groupTask.filter((t) => t.id).map((el) => Number(el.id)))
             
 
             //Kiểm tra trùng order_in_process
@@ -266,6 +269,16 @@ const updateTask = async(taskId, taskBody) => {
                 await Task.bulkCreate(taskItems, { transaction });
             }
 
+            //TH xóa các Task không còn trong danh sách mới
+            const tasksDelete = existingTasks.filter((t) => !incomingTaskIds.has(t.id));
+            if(tasksDelete.length > 0){
+                const deleteIds = tasksDelete.map((t) => t.id);
+                await Task.destroy({
+                    where: { id: deleteIds },
+                    transaction,
+                })
+            }
+
             // Tính lại quantity
             const newQuantity = await Task.findAll({
                 where: { group_task_id: groupTaskUpdate.id },
@@ -282,18 +295,8 @@ const updateTask = async(taskId, taskBody) => {
                 room_id
             }, { transaction });
        
-            // add thêm Task con nếu thêm mới trong update
-            // if (Array.isArray(groupTask) && groupTask.length > 0) {
-            //     const taskItems = groupTask.map((item) => ({
-            //         ...item,
-            //         group_task_id: groupTaskUpdate.id,
-            //     }));
-            //     await Task.bulkCreate(taskItems, { transaction });
-            // }
         }
-
-       
-
+        
         //3. Lấy data trả về lại response
         const newTask = await GroupTask.findByPk(groupTaskUpdate.id, {
             include: [
@@ -428,6 +431,84 @@ const getPaginatedTasksByGroupTask = async ({ page, size, groupTaskId, date }) =
         throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Get list tasks is failed " + error.message)
     }
 
+}
+
+const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size, roomId, date}) => {
+    try {
+        const roomInfo = await Room.findByPk(roomId, {
+            include: [{ model: Floor, as: 'floor' }]
+        });
+        if(!roomInfo) throw new ApiError(StatusCodes.NOT_FOUND, "Phòng không tồn tại");
+        const whereClause = {
+            room_id: roomId,
+            due_date: date,
+        }
+
+        const offset = page * size;
+
+        // Đếm thủ công số lượng task thỏa mãn điều kiện
+        const count = await Task.count({
+            include: [
+                {
+                    model: GroupTask,
+                    as: 'groupTask',
+                    where: whereClause,
+                }
+            ],
+            distinct: true,
+        });
+
+        const tasks = await Task.findAll({
+            include: [
+                {
+                    model: GroupTask,
+                    as:'groupTask',
+                    where: whereClause,
+                    include:[
+                        {
+                            model: Room,
+                            as: 'groupTaskByRoom',
+                            attributes: ['id', 'room_number'],
+                            include: [{ model: Floor, as: 'floor', attributes: ['id', 'name'] }]
+                        }
+                    ]
+                } 
+            ],
+            order: [
+                ['order_in_process', 'ASC']
+            ],
+            limit: size,
+            offset: offset,
+            distinct: true,
+        });
+
+        const totalPages = Math.ceil(count / size);
+
+        const formattedTasks = tasks.map(taskInstance => {
+            const task = taskInstance.toJSON();
+            return {
+                id: task.id,
+                title: task.title,
+                floorName: task.groupTask.groupTaskByRoom.floor.name,
+                roomName: `Phòng ${task.groupTask.groupTaskByRoom.room_number}`,
+                due_date: task.due_date,
+                status: task.status,
+                started_at: task.started_at,
+                completed_at: task.completed_at,
+                room_id: task.groupTask.groupTaskByRoom.id,
+                is_reported: task.is_reported
+            }
+        })
+        return {
+            totalCount: count,
+            totalPages,
+            currentPage: page,
+            pageSize: size,
+            tasks: formattedTasks,
+        }
+    }catch(error) {
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Get list task is failed " + error.message)
+    }
 }
 
 const getDetailTask = async(taskId) => {
@@ -997,5 +1078,6 @@ module.exports = {
     updateTaskStatus,
     getDetailTask,
     getPaginatedTasksByGroupTask,
-    updateTask
+    updateTask,
+    getPaginatedListTaskByGroupTaskAndRoomPerformedStaff
 }

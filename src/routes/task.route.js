@@ -119,6 +119,8 @@ router.get('/list-group-task',  taskController.getListGroupTask);
 
 router.get('/list-task-by-group-task',  taskController.getTasksByGroupTask);
 
+router.get('/:roomId/list-task-performed-staff', taskController.getListTaskByGroupTaskAndRoomPerformedStaff);
+
 router.get('/get-detail-task', taskController.getDetailTask);
 
 router.get('/rooms/:roomId/process-steps', taskController.getRoomProcessSteps);

@@ -14,5 +14,6 @@ router.post(
     // auth(), // CÂN NHẮC BẢO MẬT: Ai được phép trigger? Có thể cần một API key đơn giản hoặc giới hạn IP.
     roomActionsController.triggerTaskRefreshController
 );
+router.post('/staff-checked-in', auth(), roomActionsController.handleStaffCheckIn);
 
 module.exports = router;

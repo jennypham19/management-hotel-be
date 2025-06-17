@@ -1,7 +1,7 @@
 // src/controllers/roomActions.controller.js
 const { StatusCodes } = require('http-status-codes');
 const catchAsync = require('../utils/catchAsync'); // Giả sử bạn có hàm tiện ích này
-const { sendRefreshCommandToDevice } = require('../websocket'); // Import hàm từ websocket.js
+const { sendMessageToRoom } = require('../websocket'); // Import hàm từ websocket.js
 const ApiError = require('../utils/ApiError');
 const logger = require('../config/logger'); // Để log nếu cần
 
@@ -16,9 +16,15 @@ const triggerTaskRefreshController = catchAsync(async (req, res) => {
         throw new ApiError(StatusCodes.BAD_REQUEST, 'Cả deviceId và roomId là bắt buộc trong query parameters.');
     }
 
-    const commandSent = sendRefreshCommandToDevice(deviceId, roomId);
+    const refreshMessage = {
+        action: 'REFRESH_DETAILED_TASKS',
+        targetRoomId: roomId
+    };
 
-    if (commandSent) {
+    // Gọi "người đưa thư"
+    const sent = sendMessageToRoom(roomId, refreshMessage);
+
+    if (sent) {
         res.status(StatusCodes.OK).send({
             success: true,
             message: `Lệnh làm mới danh sách công việc đã được gửi tới thiết bị ${deviceId} cho phòng ${roomId}.`
@@ -31,43 +37,31 @@ const triggerTaskRefreshController = catchAsync(async (req, res) => {
 const handleStaffCheckIn = (req, res, next) => {
     try {
         const { roomId } = req.body;
-        const staffProfile = req.user; 
+        const staffProfile = req.user;
 
         if (!roomId || !staffProfile) {
-            return res.status(400).send({ message: 'Room ID and staff info are required.' });
+            return res.status(StatusCodes.BAD_REQUEST).send({ success: false, message: 'Room ID and staff info are required.' });
         }
-        
-        const wss = getWebSocketServer();
-        if (wss) {
-            wss.clients.forEach(client => {
-                if (client.roomId === roomId && client.readyState === WebSocket.OPEN) {
-                    
-                    const message = {
-                        action: 'STAFF_INFO_UPDATE',
-                        targetRoomId: roomId,
-                        payload: {
-                            id: staffProfile.id,
-                            full_name: staffProfile.full_name,
-                            email: staffProfile.email,
-                            avatar_url: staffProfile.avatar_url,
-                            role: staffProfile.role,
-                        }
-                    };
 
-                    client.send(JSON.stringify(message));
-                    console.log(`Sent STAFF_INFO_UPDATE to device in room ${roomId}`);
-                }
-            });
-        }
-        
-        // Đồng thời, có thể gửi cả tin nhắn refresh task như cũ
-        wss.clients.forEach(client => {
-            if (client.roomId === roomId && client.readyState === WebSocket.OPEN) {
-                client.send(JSON.stringify({ action: 'REFRESH_DETAILED_TASKS', targetRoomId: roomId }));
+        logger.info(`[handleStaffCheckIn] Processing check-in for room ${roomId} by ${staffProfile.email}`);
+
+        // 1. Chuẩn bị tin nhắn cập nhật thông tin nhân viên
+        const staffInfoMessage = {
+            action: 'STAFF_INFO_UPDATE',
+            targetRoomId: roomId,
+            payload: {
+                id: staffProfile.id,
+                full_name: staffProfile.full_name,
+                email: staffProfile.email,
+                avatar_url: staffProfile.avatar_url,
+                role: staffProfile.role,
             }
-        });
-        
-        res.status(200).send({ message: 'Check-in processed and signals sent.' });
+        };
+
+        // 3. Gửi cả hai tin nhắn đến phòng
+        sendMessageToRoom(roomId, staffInfoMessage);
+
+        res.status(StatusCodes.OK).send({ success: true, message: 'Check-in processed. Real-time signals sent if any client was connected.' });
 
     } catch (error) {
         next(error);

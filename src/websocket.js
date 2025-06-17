@@ -54,16 +54,16 @@ function sendRefreshCommandToDevice(deviceId, targetRoomId) {
   if (clientInfo && clientInfo.ws.readyState === WebSocket.OPEN) {
     // Chỉ gửi lệnh nếu TV đó đang hiển thị đúng phòng (hoặc bạn bỏ qua kiểm tra này)
     // if (clientInfo.roomId === targetRoomId) { // Quan trọng: đảm bảo clientInfo.roomId được cập nhật nếu TV đổi phòng
-        const command = {
-            action: 'REFRESH_DETAILED_TASKS',
-            targetRoomId: targetRoomId // Phòng mà điện thoại đã quét QR
-        };
-        clientInfo.ws.send(JSON.stringify(command));
-        logger.info(`[WebSocket] Sent REFRESH_DETAILED_TASKS command to ${deviceId} for room ${targetRoomId}`);
-        return true;
+    const command = {
+      action: 'REFRESH_DETAILED_TASKS',
+      targetRoomId: targetRoomId // Phòng mà điện thoại đã quét QR
+    };
+    clientInfo.ws.send(JSON.stringify(command));
+    logger.info(`[WebSocket] Sent REFRESH_DETAILED_TASKS command to ${deviceId} for room ${targetRoomId}`);
+    return true;
     // } else {
-        // logger.warn(`[WebSocket] Device ${deviceId} is connected for room ${clientInfo.roomId}, but trigger was for ${targetRoomId}. Command not sent.`);
-        // return false;
+    // logger.warn(`[WebSocket] Device ${deviceId} is connected for room ${clientInfo.roomId}, but trigger was for ${targetRoomId}. Command not sent.`);
+    // return false;
     // }
   } else {
     logger.warn(`[WebSocket] Device ${deviceId} not found or connection not open. Command not sent.`);
@@ -71,7 +71,33 @@ function sendRefreshCommandToDevice(deviceId, targetRoomId) {
   }
 }
 
+function sendMessageToRoom(targetRoomId, messagePayload) {
+  let messageSent = false;
+  if (!targetRoomId || !messagePayload) {
+    logger.error('[sendMessageToRoom] targetRoomId or messagePayload is missing.');
+    return false;
+  }
+
+  const messageString = JSON.stringify(messagePayload);
+
+  // Lặp qua Map các client
+  clients.forEach((clientInfo, deviceId) => {
+    // Kiểm tra xem client có thuộc đúng phòng và đang mở kết nối không
+    if (clientInfo.roomId === targetRoomId && clientInfo.ws.readyState === WebSocket.OPEN) {
+      clientInfo.ws.send(messageString);
+      logger.info(`[WebSocket] Sent message to device ${deviceId} in room ${targetRoomId}. Action: ${messagePayload.action}`);
+      messageSent = true;
+    }
+  });
+
+  if (!messageSent) {
+    logger.warn(`[WebSocket] No active clients found for room ${targetRoomId} to send message.`);
+  }
+
+  return messageSent;
+}
 module.exports = {
   initializeWebSocketServer,
   sendRefreshCommandToDevice,
+  sendMessageToRoom,
 };

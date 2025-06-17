@@ -1,7 +1,7 @@
 // src/routes/roomActions.route.js
 const express = require('express');
 const roomActionsController = require('../controllers/roomActions.controller');
-// const auth = require('../middlewares/auth'); // Bạn có thể muốn thêm xác thực cho API này
+const { protect } = require('../middlewares/auth');
 
 const router = express.Router();
 
@@ -14,6 +14,6 @@ router.post(
     // auth(), // CÂN NHẮC BẢO MẬT: Ai được phép trigger? Có thể cần một API key đơn giản hoặc giới hạn IP.
     roomActionsController.triggerTaskRefreshController
 );
-router.post('/staff-checked-in', auth(), roomActionsController.handleStaffCheckIn);
+router.post('/staff-checked-in', protect, roomActionsController.handleStaffCheckIn);
 
 module.exports = router;

@@ -6,8 +6,7 @@ const ApiError = require('../utils/ApiError');
 const logger = require('../config/logger'); // Để log nếu cần
 
 const triggerTaskRefreshController = catchAsync(async (req, res) => {
-    // Thay vì deviceId, có thể chỉ cần roomId từ query
-    const { roomId } = req.query; // Hoặc từ req.body tùy thiết kế
+    const { roomId } = req.query;
 
     logger.info(`[RoomActionsController] Received trigger to refresh tasks for room: ${roomId}`);
 
@@ -15,13 +14,11 @@ const triggerTaskRefreshController = catchAsync(async (req, res) => {
         throw new ApiError(StatusCodes.BAD_REQUEST, 'roomId là bắt buộc.');
     }
 
-    // Chuẩn bị gói hàng "làm mới"
     const refreshMessage = {
         action: 'REFRESH_DETAILED_TASKS',
         targetRoomId: roomId
     };
 
-    // Gọi "người đưa thư"
     const sent = sendMessageToRoom(roomId, refreshMessage);
 
     if (sent) {
@@ -29,8 +26,7 @@ const triggerTaskRefreshController = catchAsync(async (req, res) => {
             success: true,
             message: `Lệnh làm mới đã được gửi tới tất cả các thiết bị đang hiển thị phòng ${roomId}.`
         });
-    } else {
-        // Có thể không cần throw lỗi, chỉ cần thông báo không có client nào
+    } else { 
         res.status(StatusCodes.OK).send({
             success: true,
             message: `Không tìm thấy thiết bị nào đang kết nối cho phòng ${roomId}.`

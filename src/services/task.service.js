@@ -3,7 +3,7 @@ const ApiError = require('../utils/ApiError');
 const { Task, Room, Sequelize, Floor, GroupTask,User, sequelize } = require('../../models');
 const logger = require('../config/logger');
 const { Op } = Sequelize;
-
+const { sendMessageToRoom } = require('../websocket');
 
 const createTask = async (taskBody) => {
     const room = await Room.findByPk(taskBody.room_id);
@@ -1019,6 +1019,17 @@ const updateTaskStatus = async (childTaskId, updatePayload) => {
         if (!finalResultTask) {
             logger.error(`[CRITICAL_ERROR_AFTER_COMMIT] Task ${childTaskId} was updated and committed, but could not be refetched.`);
             throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Lỗi nghiêm trọng: Không thể truy xuất dữ liệu sau khi cập nhật.");
+        }
+
+        const roomId = finalResultTask.groupTask?.groupTaskByRoom?.id;
+        if (roomId) {
+            logger.info(`[updateTaskStatus] Task update successful. Sending WebSocket signals to room ${roomId}...`);
+            
+            const refreshMessage = {
+                action: 'REFRESH_DATA',
+                targetRoomId: String(roomId)
+            };
+            sendMessageToRoom(String(roomId), refreshMessage);
         }
 
         const plainTask = finalResultTask.toJSON();

@@ -58,8 +58,14 @@ const handleStaffCheckIn = (req, res, next) => {
             }
         };
 
+        const refreshTasksMessage = { 
+            action: 'REFRESH_DETAILED_TASKS', 
+            targetRoomId: roomId 
+        };
+
         // 3. Gửi cả hai tin nhắn đến phòng
         sendMessageToRoom(roomId, staffInfoMessage);
+        sendMessageToRoom(roomId, refreshTasksMessage);
 
         res.status(StatusCodes.OK).send({ success: true, message: 'Check-in processed. Real-time signals sent if any client was connected.' });
 

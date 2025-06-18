@@ -8,6 +8,7 @@ const reportTask = {
         title: Joi.string().optional(),
         description: Joi.string().required(),
         image_url: Joi.string().optional(),
+        date_today: Joi.string().optional(),
     })
 }
 

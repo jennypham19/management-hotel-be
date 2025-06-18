@@ -52,6 +52,10 @@ module.exports = (sequelize, DataTypes) => {
           },
         },
       },
+      date_today:{
+        type: DataTypes.DATEONLY,
+        allowNull: false,
+      }
     },
     {
       sequelize,

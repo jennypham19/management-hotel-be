@@ -9,4 +9,5 @@ const router = express.Router();
 
 router.post('/send-report-task', upload.single('image_url'), validate(reportValidation.reportTask), reportController.createReportTask);
 
+router.get('/get-list-reports', reportController.getListReports)
 module.exports = router;

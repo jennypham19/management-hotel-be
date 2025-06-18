@@ -5,35 +5,6 @@ const { sendMessageToRoom } = require('../websocket'); // Import hàm từ webso
 const ApiError = require('../utils/ApiError');
 const logger = require('../config/logger'); // Để log nếu cần
 
-const triggerTaskRefreshController = catchAsync(async (req, res) => {
-    const { roomId } = req.query;
-
-    logger.info(`[RoomActionsController] Received trigger to refresh tasks for room: ${roomId}`);
-
-    if (!roomId) {
-        throw new ApiError(StatusCodes.BAD_REQUEST, 'roomId là bắt buộc.');
-    }
-
-    const refreshMessage = {
-        action: 'REFRESH_DETAILED_TASKS',
-        targetRoomId: roomId
-    };
-
-    const sent = sendMessageToRoom(roomId, refreshMessage);
-
-    if (sent) {
-        res.status(StatusCodes.OK).send({
-            success: true,
-            message: `Lệnh làm mới đã được gửi tới tất cả các thiết bị đang hiển thị phòng ${roomId}.`
-        });
-    } else { 
-        res.status(StatusCodes.OK).send({
-            success: true,
-            message: `Không tìm thấy thiết bị nào đang kết nối cho phòng ${roomId}.`
-        });
-    }
-});
-
 const handleStaffCheckIn = (req, res, next) => {
     try {
         const { roomId } = req.body;
@@ -75,6 +46,5 @@ const handleStaffCheckIn = (req, res, next) => {
 };
 
 module.exports = {
-    triggerTaskRefreshController,
     handleStaffCheckIn
 };

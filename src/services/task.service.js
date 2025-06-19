@@ -644,10 +644,13 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
         const formattedSteps = tasksFromDB.groupTask.map(task => {
             
             let completedTimeValue = null;
-            if (task.status === 'completed') {
-                completedTimeValue = task.completed_at
-                    ? new Date(task.completed_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false })
-                    : "Hoàn thành";
+            if (task.status === 'completed' && task.completed_at) {
+                completedTimeValue = new Date(task.completed_at).toLocaleTimeString('vi-VN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                    timeZone: 'Asia/Ho_Chi_Minh' 
+                });
             }
 
             return {
@@ -724,11 +727,6 @@ const getDetailedDailyTasksForRoom = async ({ roomId, date, page = 0, size = 100
         const whereClause = {
             room_id: roomId,
             due_date: date,
-            // Bạn có thể muốn loại trừ các task thuộc quy trình chính (có order_in_process) nếu chúng đã được xử lý bởi API khác
-            // Hoặc lấy tất cả task của ngày đó.
-            // Ví dụ: Lấy các task không thuộc quy trình chính (order_in_process là NULL)
-            // order_in_process: { [Sequelize.Op.is]: null }
-            // HOẶC lấy tất cả task của ngày đó cho phòng đó:
         };
 
         const offset = page * size;
@@ -768,7 +766,8 @@ const getDetailedDailyTasksForRoom = async ({ roomId, date, page = 0, size = 100
                     startTimeDisplay = new Date(task.started_at).toLocaleTimeString('vi-VN', {
                         hour: '2-digit',
                         minute: '2-digit',
-                        hour12: false
+                        hour12: false,
+                        timeZone: 'Asia/Ho_Chi_Minh' 
                     });
                 } catch (e) { }
             }
@@ -1098,9 +1097,14 @@ const updateTaskStatus = async (childTaskId, updatePayload) => {
         const plainTask = finalResultTask.toJSON();
         let startTimeDisplay = "00:00";
         if (plainTask.started_at) {
-            try { startTimeDisplay = new Date(plainTask.started_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false }); } catch (e) {}
+            startTimeDisplay = new Date(plainTask.started_at).toLocaleTimeString('vi-VN', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+                timeZone: 'Asia/Ho_Chi_Minh'
+            });
         }
-        // Giả sử Task con không có 'quantity', lấy từ GroupTask nếu cần cho durationText
+
         const taskQuantity = plainTask.quantity || plainTask.groupTask?.quantity || 1;
         let durationTextDisplay = `Khoảng ${taskQuantity * 15} phút`;
         if (plainTask.status === 'completed' && plainTask.started_at && plainTask.completed_at) {

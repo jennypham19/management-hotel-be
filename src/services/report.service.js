@@ -1,6 +1,6 @@
 const ApiError = require('../utils/ApiError');
 const userService = require('../services/user.service');
-const { Task, Report, Sequelize } = require('../../models');
+const { Task, Report, Room, Floor, GroupTask, User, Sequelize } = require('../../models');
 const { StatusCodes } = require('http-status-codes');
 
 const sendReport = async(reportData, file) => {
@@ -27,6 +27,87 @@ const sendReport = async(reportData, file) => {
     }
 }
 
+const getListReports = async({ page, size, date, roomId, staffId}) => {
+    try {
+        const offset = page * size
+        
+        const whereClause = {
+            date_today: date,
+        }
+
+        if(roomId){
+            whereClause.room_id = roomId
+        }
+        if(staffId){
+            whereClause.reported_by_id = staffId
+        }
+
+        const { count, rows: reportsFromDB} = await Report.findAndCountAll({
+            include: [
+                {
+                    model: Room,
+                    as:'room',
+                    include:[
+                        { model: Floor, as: 'floor'},
+                        { 
+                            model: GroupTask,
+                            as: 'groupTaskByRoom',
+                            include: [{ model: Task, as: 'groupTask'}]
+                        }
+                    ]
+                },
+                {
+                    model: User,
+                    as: 'reporter'
+                }
+            ],
+            where: whereClause,
+            order: [
+                ['room', 'room_number', 'ASC']
+            ],
+            limit: size,
+            offset: offset,
+            distinct: true,
+        });
+        
+        const totalPages = Math.ceil(count / size);
+        const validReports = reportsFromDB
+            .map(reportInstance => reportInstance.toJSON())
+            .filter(report => 
+                report.room);
+
+        if (validReports.length === 0) {
+            throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại bản ghi báo cáo ");
+        }
+        
+        const formattedReports = validReports.map(report => {
+            return {
+                title: report.title,
+                floorName: report.room.floor.name,
+                roomName: `Phòng ${report.room.room_number}`,
+                dueDate: report.room.groupTaskByRoom.due_date,
+                startedAt: report.room.groupTaskByRoom.started_at,
+                completedAt: report.room.groupTaskByRoom.completed_at,
+                reporter: report.reporter.full_name,
+                description: report.description,
+                status: report.status,
+                image_url: report.image_url,
+            }
+        });
+        return {
+            totalCount: count,
+            totalPages,
+            currentPage: page,
+            pageSize: size,
+            reports: formattedReports
+        }
+    } catch (error) {
+        if(error instanceof ApiError) throw error;
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Lỗi xảy ra khi lấy báo cáo: "+ error.message);
+    }
+}
+
 module.exports = {
     sendReport,
+    getListReports
 }

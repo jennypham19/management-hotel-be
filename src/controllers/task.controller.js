@@ -24,8 +24,19 @@ const updateTask = catchAsync(async(req, res) =>{
 const getListGroupTask = catchAsync(async(req, res) => {
     const page = parseInt(req.query.page);
     const size = parseInt(req.query.size);
-
-    const result = await taskService.getPaginatedListGroupTask({ page, size });
+    const dateQuery = req.query.dueDate;
+    let date;
+    if (dateQuery) {
+        // Kiểm tra chuỗi hợp lệ theo định dạng YYYY-MM-DD
+        const dateRegex  = /^\d{4}-\d{2}-\d{2}$/;
+        if (!dateRegex .test(dateQuery)) {
+            throw new ApiError(StatusCodes.BAD_REQUEST, "Định dạng ngày không hợp lệ. Vui lòng dùng YYYY-MM-DD.");
+        }
+        date = dateQuery;
+    } else {
+        date = new Date().toISOString().split('T')[0];
+    }
+    const result = await taskService.getPaginatedListGroupTask({ page, size, date });
     res.status(StatusCodes.OK).send({
         success:true,
         message:"Lấy danh sách công việc thành công",
@@ -51,7 +62,7 @@ const getTasksByGroupTask = catchAsync(async(req, res) => {
             date = new Date().toISOString().split('T')[0];
     }
 
-    const result = await taskService.getPaginatedTasksByGroupTask({ page, size, groupTaskId,date });
+    const result = await taskService.getPaginatedTasksByGroupTask({ page, size, groupTaskId, date });
     res.status(StatusCodes.OK).send({
         success:true,
         message:"Lấy danh sách công việc thành công",
@@ -72,10 +83,11 @@ const getDetailTask = catchAsync(async(req, res) => {
 
 const getListTaskByGroupTaskAndRoomPerformedStaff = async (req, res, next) => {
     try {
-        const { roomId } = req.params;
+        const roomId = parseInt(req.query.roomId);
         const dateQuery = req.query.date;
         const page = parseInt(req.query.page) || 0;
         const size = parseInt(req.query.size) || 10; 
+        const staffId = parseInt(req.query.staffId);
 
         let date;
         if (dateQuery) {
@@ -88,7 +100,7 @@ const getListTaskByGroupTaskAndRoomPerformedStaff = async (req, res, next) => {
             date = new Date().toISOString().split('T')[0];
         }
 
-        const lisTasksData = await taskService.getPaginatedListTaskByGroupTaskAndRoomPerformedStaff({ roomId, date, page, size });
+        const lisTasksData = await taskService.getPaginatedListTaskByGroupTaskAndRoomPerformedStaff({ roomId, date, page, size, staffId });
 
         res.status(StatusCodes.OK).json({
             success: true,

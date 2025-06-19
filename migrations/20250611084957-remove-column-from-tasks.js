@@ -3,29 +3,62 @@
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up (queryInterface, Sequelize) {
-    await queryInterface.removeColumn('Tasks', 'room_id');
-    await queryInterface.removeColumn('Tasks', 'assigned_by_id');
-    await queryInterface.removeColumn('Tasks', 'assigned_to_id');
-    await queryInterface.removeColumn('Tasks', 'quantity');
-    await queryInterface.removeColumn('Tasks', 'qr_code_identifier');
-    await queryInterface.removeColumn('Tasks', 'qr_code_url');
-    await queryInterface.removeColumn('Tasks', 'notes');
+    const tableInfo = await queryInterface.describeTable('Tasks');
+    if (tableInfo.room_id) {
+      await queryInterface.removeColumn('Tasks', 'room_id');
+    }
+    if (tableInfo.room_id) {
+      await queryInterface.removeColumn('Tasks', 'assigned_by_id');
+    }
+    if (tableInfo.room_id) {
+      await queryInterface.removeColumn('Tasks', 'assigned_to_id');
+    }
+    if (tableInfo.room_id) {
+      await queryInterface.removeColumn('Tasks', 'quantity');
+    }
+    if (tableInfo.room_id) {
+      await queryInterface.removeColumn('Tasks', 'qr_code_identifier');
+    }
+    if (tableInfo.room_id) {
+      await queryInterface.removeColumn('Tasks', 'qr_code_url');
+    }
+    if (tableInfo.room_id) {
+      await queryInterface.removeColumn('Tasks', 'notes');
+    }
   },
 
   async down (queryInterface, Sequelize) {
     await queryInterface.addColumn("Tasks", "room_id", {
       type: Sequelize.INTEGER,
-      allowNull: false,
+      allowNull: true,
+      references: {
+        model: 'Rooms',
+        key: 'id',
+      },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
     });
 
     await queryInterface.addColumn("Tasks", "assigned_by_id", {
       type: Sequelize.INTEGER,
       allowNull: true,
+      references: {
+        model: 'Users',
+        key: 'id',
+      },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
     });
 
     await queryInterface.addColumn("Tasks", "assigned_to_id", {
       type: Sequelize.INTEGER,
       allowNull: true,
+      references: {
+        model: 'Users',
+        key: 'id',
+      },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
     });
 
     await queryInterface.addColumn("Tasks", "quantity", {

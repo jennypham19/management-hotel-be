@@ -2,6 +2,7 @@ const { StatusCodes } = require('http-status-codes');
 const ApiError = require('../utils/ApiError');
 const { Task, Room, Sequelize, Floor, GroupTask,User, sequelize } = require('../../models');
 const logger = require('../config/logger');
+const grouptask = require('../../models/grouptask');
 const { Op } = Sequelize;
 const { sendMessageToRoom } = require('../websocket');
 
@@ -337,14 +338,18 @@ const updateTask = async(taskId, taskBody) => {
 
 }
 
-const getPaginatedListGroupTask = async ({ page, size }) => {
+const getPaginatedListGroupTask = async ({ page, size, date }) => {
     try {
         const offset = page * size;
 
+        const whereClause = {
+            due_date : date
+        };
         const totalCount = await GroupTask.count();
         const tasks = await GroupTask.findAll({
             limit: size,
             offset,
+            where: whereClause,
             include: [
                 {
                     model: Room,
@@ -357,6 +362,10 @@ const getPaginatedListGroupTask = async ({ page, size }) => {
                         }
                     ]
                 },
+                {
+                    model: User,
+                    as: 'assignedTo'
+                }
             ],
             order: [
                 ['groupTaskByRoom', 'room_number', 'ASC']
@@ -365,12 +374,24 @@ const getPaginatedListGroupTask = async ({ page, size }) => {
         const totalPages = Math.ceil(totalCount / size);
         const formattedData = tasks.map(task => {
             const newTask = task.toJSON();
+            if(task.assignedTo?.id){
+                return {
+                    ...newTask,
+                    roomName: `Phòng ` + task.groupTaskByRoom.room_number,
+                    floorName: task.groupTaskByRoom.floor.name,
+                    room: undefined,
+                    groupTaskByRoom:undefined,
+                    staffName: task.assignedTo.full_name,
+                    assignedTo: undefined
+                }
+            }
             return {
                 ...newTask,
                 roomName: `Phòng ` + task.groupTaskByRoom.room_number,
                 floorName: task.groupTaskByRoom.floor.name,
                 room: undefined,
-                groupTaskByRoom:undefined
+                groupTaskByRoom:undefined,
+                assignedTo: undefined
             }
 
         })
@@ -382,7 +403,7 @@ const getPaginatedListGroupTask = async ({ page, size }) => {
             data: formattedData
         }
     } catch (error) {
-        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Get list tasks is failed " + error.message)
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Get list group tasks is failed " + error.message)
     }
 
 }
@@ -433,15 +454,22 @@ const getPaginatedTasksByGroupTask = async ({ page, size, groupTaskId, date }) =
 
 }
 
-const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size, roomId, date}) => {
+const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size, roomId, date, staffId}) => {
     try {
-        const roomInfo = await Room.findByPk(roomId, {
-            include: [{ model: Floor, as: 'floor' }]
-        });
-        if(!roomInfo) throw new ApiError(StatusCodes.NOT_FOUND, "Phòng không tồn tại");
+        let roomInfo = null;
+        if(roomId){
+            roomInfo = await Room.findByPk(roomId, {
+                include: [{ model: Floor, as: 'floor' }]
+            });
+            if(!roomInfo) throw new ApiError(StatusCodes.NOT_FOUND, "Phòng không tồn tại");
+        }
+        
         const whereClause = {
-            room_id: roomId,
             due_date: date,
+        }
+
+        if(roomId) {
+            whereClause.room_id = roomId
         }
 
         const offset = page * size;
@@ -453,6 +481,25 @@ const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size,
                     model: GroupTask,
                     as: 'groupTask',
                     where: whereClause,
+                    include:[
+                        {
+                            model: Room,
+                            as: 'groupTaskByRoom',
+                            attributes: ['id', 'room_number'],
+                            include: [{ model: Floor, as: 'floor', attributes: ['id', 'name'] }]
+                        },
+                        {
+                            model: User,
+                            as:'assignedTo',
+                            where:{
+                                id: staffId
+                            }
+                        },
+                        {
+                            model: User,
+                            as: 'assignedBy',
+                        }
+                    ]
                 }
             ],
             distinct: true,
@@ -470,6 +517,17 @@ const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size,
                             as: 'groupTaskByRoom',
                             attributes: ['id', 'room_number'],
                             include: [{ model: Floor, as: 'floor', attributes: ['id', 'name'] }]
+                        },
+                        {
+                            model: User,
+                            as:'assignedTo',
+                            where:{
+                                id: staffId
+                            }
+                        },
+                        {
+                            model: User,
+                            as: 'assignedBy',
                         }
                     ]
                 } 
@@ -496,7 +554,9 @@ const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size,
                 started_at: task.started_at,
                 completed_at: task.completed_at,
                 room_id: task.groupTask.groupTaskByRoom.id,
-                is_reported: task.is_reported
+                is_reported: task.is_reported,
+                createdPeople: task.groupTask.assignedBy.full_name,
+                createdPeopleRole: task.groupTask.assignedBy.role
             }
         })
         return {
@@ -639,10 +699,13 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
         return {
             roomNumber: roomInfo.room_number,
             groupTaskName: tasksFromDB.name,
+            isCheckout: tasksFromDB.is_checkout,
             taskTitlePrefix: "Quy trình dọn dẹp",
             status: overallProcessStatus,
             currentDate: new Date(date).toLocaleDateString('vi-VN'),
             steps: formattedSteps,
+            startedAt: tasksFromDB.started_at,
+            completedAt: tasksFromDB.completed_at,
         };
 
     } catch (error) {

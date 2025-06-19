@@ -1,5 +1,5 @@
 const { StatusCodes } = require('http-status-codes');
-const { Room, Floor, Sequelize, GroupTask } = require('../../models');
+const { Room, Floor, Sequelize, GroupTask, User } = require('../../models');
 const ApiError = require('../utils/ApiError');
 
 const getRoomsByFloor = async (floorId) => {
@@ -83,6 +83,7 @@ const getListRoomHasTask = async ({page, size, date}) => {
                         due_date: date
                     },
                     as: 'groupTaskByRoom',
+                    include:[{ model: User, as: 'assignedTo'}]
                 },
             ],
         })
@@ -90,16 +91,35 @@ const getListRoomHasTask = async ({page, size, date}) => {
         const totalPages = Math.ceil(count/size);
         const rooms = listRooms.map(room => {
             const newRoom = room.toJSON();
-            return{
-                ...newRoom,
-                floorName: room.floor.name,
-                taskName: room.groupTaskByRoom.name,
-                due_date: room.groupTaskByRoom.due_date,
-                started_at: room.groupTaskByRoom.started_at,
-                completed_at: room.groupTaskByRoom.completed_at,
-                statusTask: room.groupTaskByRoom.status,
-                idGroupTask: room.groupTaskByRoom.id,
+            if(room.groupTaskByRoom.assignedTo?.id){
+                return{
+                    ...newRoom,
+                    floorName: room.floor.name,
+                    taskName: room.groupTaskByRoom.name,
+                    due_date: room.groupTaskByRoom.due_date,
+                    started_at: room.groupTaskByRoom.started_at,
+                    completed_at: room.groupTaskByRoom.completed_at,
+                    statusTask: room.groupTaskByRoom.status,
+                    idGroupTask: room.groupTaskByRoom.id,
+                    staffName: room.groupTaskByRoom.assignedTo.full_name,
+                    avatarUrlStaff: room.groupTaskByRoom.assignedTo.avatar_url,
+                    floor:undefined,
+                    groupTaskByRoom: undefined
+                }
             }
+            return {
+                ...newRoom,
+                    floorName: room.floor.name,
+                    taskName: room.groupTaskByRoom.name,
+                    due_date: room.groupTaskByRoom.due_date,
+                    started_at: room.groupTaskByRoom.started_at,
+                    completed_at: room.groupTaskByRoom.completed_at,
+                    statusTask: room.groupTaskByRoom.status,
+                    idGroupTask: room.groupTaskByRoom.id,
+                    floor:undefined,
+                    groupTaskByRoom: undefined
+            }
+
         })
         return {
             totalCount: count,

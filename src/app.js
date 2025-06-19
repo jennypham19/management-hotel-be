@@ -36,6 +36,7 @@ app.use(express.urlencoded({ extended: true }));
 const allowedOrigins = [];
 if (config.env === 'development') {
   allowedOrigins.push('http://localhost:3000'); // Cho phép local dev
+
 }
 if (config.corsOriginFe) { // corsOriginFe là biến bạn định nghĩa trong config.js, lấy từ process.env.CORS_ORIGIN_FE
   // Cho phép nhiều origin nếu CORS_ORIGIN_FE chứa nhiều URL cách nhau bằng dấu phẩy

@@ -34,7 +34,7 @@ module.exports = {
       notes: { type: Sequelize.TEXT },
       qr_code_url: { type: Sequelize.STRING }, // STRING cho URL
       status: { type: Sequelize.STRING, allowNull: false, defaultValue: 'pending' },
-            due_date: { type: Sequelize.DATEONLY }, // DATEONLY
+      due_date: { type: Sequelize.DATEONLY }, // DATEONLY
       started_at: { type: Sequelize.DATE }, // TIMESTAMP
       completed_at: { type: Sequelize.DATE }, // TIMESTAMP
       createdAt: {

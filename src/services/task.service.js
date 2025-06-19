@@ -642,21 +642,11 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
         }
         
         const formattedSteps = tasksFromDB.groupTask.map(task => {
-            
-            let completedTimeValue = null;
-            if (task.status === 'completed' && task.completed_at) {
-                completedTimeValue = new Date(task.completed_at).toLocaleTimeString('vi-VN', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false,
-                    timeZone: 'Asia/Ho_Chi_Minh' 
-                });
-            }
-
             return {
                 name: task.title,
-                completedTime: completedTimeValue,
+                completed_at: task.completed_at, 
                 isCurrent: task.status === 'in_progress',
+                order_in_process: task.order_in_process, 
             };
         });
         
@@ -759,32 +749,13 @@ const getDetailedDailyTasksForRoom = async ({ roomId, date, page = 0, size = 100
 
         const formattedTasks = tasksFromDB.map(taskInstance => {
             const task = taskInstance.toJSON();
-
-            let startTimeDisplay = "00:00";
-            if (task.started_at) {
-                try {
-                    startTimeDisplay = new Date(task.started_at).toLocaleTimeString('vi-VN', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: false,
-                        timeZone: 'Asia/Ho_Chi_Minh' 
-                    });
-                } catch (e) { }
-            }
-
-            let durationTextDisplay = `Khoảng ${2 * 15} phút`;
-            if (task.status === 'completed' && task.started_at && task.completed_at) {
-                const diffMs = new Date(task.completed_at).getTime() - new Date(task.started_at).getTime();
-                const diffMins = Math.round(diffMs / 60000);
-                durationTextDisplay = `Trong ${diffMins} phút`;
-            }
-
             return {
                 id: task.id,
-                startTime: startTimeDisplay,
-                durationText: durationTextDisplay,
                 title: task.title,
                 status: task.status,
+                started_at: task.started_at, 
+                completed_at: task.completed_at, 
+                order_in_process: task.order_in_process, 
             };
         });
 
@@ -1095,32 +1066,13 @@ const updateTaskStatus = async (childTaskId, updatePayload) => {
         }
 
         const plainTask = finalResultTask.toJSON();
-        let startTimeDisplay = "00:00";
-        if (plainTask.started_at) {
-            startTimeDisplay = new Date(plainTask.started_at).toLocaleTimeString('vi-VN', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: false,
-                timeZone: 'Asia/Ho_Chi_Minh'
-            });
-        }
-
-        const taskQuantity = plainTask.quantity || plainTask.groupTask?.quantity || 1;
-        let durationTextDisplay = `Khoảng ${taskQuantity * 15} phút`;
-        if (plainTask.status === 'completed' && plainTask.started_at && plainTask.completed_at) {
-            const diffMs = new Date(plainTask.completed_at).getTime() - new Date(plainTask.started_at).getTime();
-            if (diffMs >= 0) {
-                const diffMins = Math.round(diffMs / 60000);
-                durationTextDisplay = `Trong ${diffMins} phút`;
-            } else { durationTextDisplay = "N/A"; }
-        }
 
         return {
             id: plainTask.id,
             title: plainTask.title,
             status: plainTask.status,
-            startTime: startTimeDisplay,
-            durationText: durationTextDisplay,
+            started_at: plainTask.started_at,
+            completed_at: plainTask.completed_at,
             order_in_process: plainTask.order_in_process,
             groupTaskId: plainTask.groupTask?.id,
             groupTaskName: plainTask.groupTask?.name,

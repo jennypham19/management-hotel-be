@@ -32,17 +32,14 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
         const offset = page * size
         
         const whereClause = {
-            date_today: date
-        }
-
-        const whereClauseRoom = {}
-
-        if(staffId){
-            whereClause.reported_by_id = staffId
+            date_today: date,
         }
 
         if(roomId){
-            whereClauseRoom.room_id = roomId
+            whereClause.room_id = roomId
+        }
+        if(staffId){
+            whereClause.reported_by_id = staffId
         }
 
         const { count, rows: reportsFromDB} = await Report.findAndCountAll({
@@ -53,8 +50,7 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
                     include:[
                         { model: Floor, as: 'floor'},
                         { 
-                            model: GroupTask, 
-                            where: whereClauseRoom,
+                            model: GroupTask,
                             as: 'groupTaskByRoom',
                             include: [{ model: Task, as: 'groupTask'}]
                         }
@@ -67,7 +63,7 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
             ],
             where: whereClause,
             order: [
-                ['createdAt', 'ASC']
+                ['room', 'room_number', 'ASC']
             ],
             limit: size,
             offset: offset,
@@ -78,13 +74,10 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
         const validReports = reportsFromDB
             .map(reportInstance => reportInstance.toJSON())
             .filter(report => 
-                report.room && 
-                report.reporter &&
-                report.room.floor &&
-                report.room.groupTaskByRoom);
+                report.room);
 
         if (validReports.length === 0) {
-            throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại bản ghi báo cáo được gắn cho phòng này");
+            throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại bản ghi báo cáo ");
         }
         
         const formattedReports = validReports.map(report => {

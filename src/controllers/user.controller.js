@@ -33,7 +33,52 @@ const getProfileUserCreateTaskAttachedRoom = catchAsync(async(req, res) => {
     })
 })
 
+const checkOut = catchAsync(async(req, res) => {
+    const roomId = parseInt(req.query.roomId);
+    const dateQuery = req.query.dueDate;
+    let date;
+    if (dateQuery) {
+        // Kiểm tra chuỗi hợp lệ theo định dạng YYYY-MM-DD
+        const dateRegex  = /^\d{4}-\d{2}-\d{2}$/;
+        if (!dateRegex .test(dateQuery)) {
+            throw new ApiError(StatusCodes.BAD_REQUEST, "Định dạng ngày không hợp lệ. Vui lòng dùng YYYY-MM-DD.");
+        }
+        date = dateQuery;
+    } else {
+        date = new Date().toISOString().split('T')[0];
+    }
+    const result = await userService.checkoutWhenFinishTask(roomId, date);
+    res.status(StatusCodes.OK).send({
+        success: true,
+        message: "Check out is successfully",
+        data: result
+    })
+})
+
+const getUserAttachedGroupTaskAndRoom = catchAsync(async(req, res) => {
+    const dateQuery = req.query.dateToday;
+    let date;
+    if (dateQuery) {
+        // Kiểm tra chuỗi hợp lệ theo định dạng YYYY-MM-DD
+        const dateRegex  = /^\d{4}-\d{2}-\d{2}$/;
+        if (!dateRegex .test(dateQuery)) {
+            throw new ApiError(StatusCodes.BAD_REQUEST, "Định dạng ngày không hợp lệ. Vui lòng dùng YYYY-MM-DD.");
+        }
+        date = dateQuery;
+    } else {
+        date = new Date().toISOString().split('T')[0];
+    }
+    const result = await userService.getUserAttachedGroupTask(date);
+    res.status(StatusCodes.OK).send({
+        success: true,
+        message: "Get list user is successfully",
+        data: result
+    })
+})
+
 module.exports = {
     handleUpdateProfile,
-    getProfileUserCreateTaskAttachedRoom
+    getProfileUserCreateTaskAttachedRoom,
+    checkOut,
+    getUserAttachedGroupTaskAndRoom
 };

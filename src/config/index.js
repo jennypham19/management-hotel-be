@@ -74,6 +74,5 @@ module.exports = {
   logLevel: process.env.LOG_LEVEL || 'info',
   postgres: postgresConfig, // Thông tin kết nối PostgreSQL
   // URL của Frontend cho CORS, cho phép nhiều origin cách nhau bằng dấu phẩy
-  // corsOriginFe: process.env.CORS_ORIGIN_FE || 'http://localhost:3000',
-  corsOriginFe: process.env.CORS_ORIGIN_FE || 'http://192.168.2.239:3000',
+  corsOriginFe: process.env.CORS_ORIGIN_FE || 'http://localhost:3000',
 };

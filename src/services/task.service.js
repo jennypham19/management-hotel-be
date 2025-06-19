@@ -481,6 +481,25 @@ const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size,
                     model: GroupTask,
                     as: 'groupTask',
                     where: whereClause,
+                    include:[
+                        {
+                            model: Room,
+                            as: 'groupTaskByRoom',
+                            attributes: ['id', 'room_number'],
+                            include: [{ model: Floor, as: 'floor', attributes: ['id', 'name'] }]
+                        },
+                        {
+                            model: User,
+                            as:'assignedTo',
+                            where:{
+                                id: staffId
+                            }
+                        },
+                        {
+                            model: User,
+                            as: 'assignedBy',
+                        }
+                    ]
                 }
             ],
             distinct: true,
@@ -680,10 +699,13 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
         return {
             roomNumber: roomInfo.room_number,
             groupTaskName: tasksFromDB.name,
+            isCheckout: tasksFromDB.is_checkout,
             taskTitlePrefix: "Quy trình dọn dẹp",
             status: overallProcessStatus,
             currentDate: new Date(date).toLocaleDateString('vi-VN'),
             steps: formattedSteps,
+            startedAt: tasksFromDB.started_at,
+            completedAt: tasksFromDB.completed_at,
         };
 
     } catch (error) {

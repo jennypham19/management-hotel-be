@@ -73,6 +73,11 @@ module.exports = (sequelize, DataTypes) => {
             completed_at: {
                 type: DataTypes.DATE,
                 allowNull:true,
+            },
+            is_checkout: {
+                type: DataTypes.INTEGER,
+                allowNull:true,
+                defaultValue:0
             }
         },
         {

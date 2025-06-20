@@ -33,8 +33,6 @@ const getListGroupTask = catchAsync(async(req, res) => {
             throw new ApiError(StatusCodes.BAD_REQUEST, "Định dạng ngày không hợp lệ. Vui lòng dùng YYYY-MM-DD.");
         }
         date = dateQuery;
-    } else {
-        date = new Date().toISOString().split('T')[0];
     }
     const result = await taskService.getPaginatedListGroupTask({ page, size, date });
     res.status(StatusCodes.OK).send({

@@ -339,13 +339,18 @@ const updateTask = async(taskId, taskBody) => {
 }
 
 const getPaginatedListGroupTask = async ({ page, size, date }) => {
+    console.log("date: ",date);
+    
     try {
         const offset = page * size;
 
-        const whereClause = {
-            due_date : date
-        };
-        const totalCount = await GroupTask.count();
+        const whereClause = {};
+        if(date){
+            whereClause.due_date = date
+        }
+        const totalCount = await GroupTask.count({
+            where: whereClause
+        });
         const tasks = await GroupTask.findAll({
             limit: size,
             offset,

@@ -38,7 +38,18 @@ const getListReports = catchAsync(async(req, res) => {
     })
 })
 
+const handleApproveReport = catchAsync(async(req, res) => {
+    const id = parseInt(req.query.id);
+    const result = await reportService.approveReport(id)
+    res.status(StatusCodes.OK).send({
+        success: true,
+        message: 'Duyệt báo cáo thành công',
+        data: result
+    })
+})
+
 module.exports = {
     createReportTask,
-    getListReports
+    getListReports,
+    handleApproveReport
 }

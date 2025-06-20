@@ -82,6 +82,7 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
         
         const formattedReports = validReports.map(report => {
             return {
+                id: report.id,
                 title: report.title,
                 floorName: report.room.floor.name,
                 roomName: `Phòng ${report.room.room_number}`,
@@ -107,7 +108,22 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
     }
 }
 
+const approveReport = async(id) => {
+    const reportInfo = await Report.findByPk(id);
+    if(!reportInfo) throw new ApiError(StatusCodes.NOT_FOUND, "Không tìm thấy bản cáo cáo này");
+    try {
+        const updated  = await reportInfo.update(
+            { status: 'resolved'}
+        );
+        if(!updated ) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại bản ghi nào để cập nhật")
+        return reportInfo;
+    } catch (error) {
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Duyệt báo cáo thất bại " + error.message )
+    }
+}
+
 module.exports = {
     sendReport,
-    getListReports
+    getListReports,
+    approveReport
 }

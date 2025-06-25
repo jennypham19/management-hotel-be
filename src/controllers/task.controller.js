@@ -169,6 +169,35 @@ const getDetailedDailyTasks = async (req, res, next) => {
     }
 };
 
+const getTasksAndRoomPerformedStaff = async (req, res, next) => {
+    try {
+        const staffId = parseInt(req.query.staffId);
+        const dateQuery = req.query.date;
+        const page = parseInt(req.query.page) || 0;
+        const size = parseInt(req.query.size) || 10; 
+
+        let date;
+        if(dateQuery){
+            // Kiểm tra chuỗi hợp lệ theo định dạng YYYY-MM-DD
+            const dateRegex  = /^\d{4}-\d{2}-\d{2}$/;
+            if (!dateRegex .test(dateQuery)) {
+                throw new ApiError(StatusCodes.BAD_REQUEST, "Định dạng ngày không hợp lệ. Vui lòng dùng YYYY-MM-DD.");
+            }
+            date = dateQuery;    
+        }
+
+        const taskAndRoomPerformedStaff = await taskService.getTaskAndRoomPerformedStaff({ page, size, date, staffId });
+
+        res.status(StatusCodes.OK).json({
+            success: true,
+            message: "Lấy danh sách công việc chi tiết trong ngày thành công.",
+            data: taskAndRoomPerformedStaff
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 const runRolloverTasksController = catchAsync(async (req, res) => {
     const today = new Date().toISOString().split('T')[0];
     const result = await taskService.rolloverOrRecreateTasksForToday(today);
@@ -201,5 +230,6 @@ module.exports = {
     getDetailTask,
     getTasksByGroupTask,
     updateTask,
-    getListTaskByGroupTaskAndRoomPerformedStaff
+    getListTaskByGroupTaskAndRoomPerformedStaff,
+    getTasksAndRoomPerformedStaff
 }

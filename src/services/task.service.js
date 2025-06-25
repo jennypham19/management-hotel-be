@@ -339,8 +339,6 @@ const updateTask = async(taskId, taskBody) => {
 }
 
 const getPaginatedListGroupTask = async ({ page, size, date }) => {
-    console.log("date: ",date);
-    
     try {
         const offset = page * size;
 
@@ -573,6 +571,68 @@ const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size,
         }
     }catch(error) {
         throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Get list task is failed " + error.message)
+    }
+}
+
+const getTaskAndRoomPerformedStaff = async({page, size, date, staffId}) => {
+    try {
+        const offset = page * size
+        const {count, rows: tasksFromDB} = await GroupTask.findAndCountAll({
+            include: [
+                {
+                    model: Room,
+                    as: 'groupTaskByRoom',
+                    attributes: ['room_number'],
+                    include: [
+                        {
+                            model: Floor,
+                            as: 'floor'
+                        }
+                    ]
+                },
+                {
+                    model: User,
+                    as:'assignedTo',
+
+                }
+            ],
+            where: {
+                due_date: date,
+                assigned_to_id: staffId
+            },
+            order: [
+                ['groupTaskByRoom','room_number', 'ASC'],
+            ],
+            limit: size,
+            offset: offset,
+            distinct: true,
+        });
+
+        const totalPages = Math.ceil(count / size);
+        
+        const formattedTasks = tasksFromDB.map(task => {
+            const newTask = task.toJSON();
+            return{
+                id: newTask.id,
+                started_at: newTask.started_at,
+                completed_at: newTask.completed_at,
+                due_date: newTask.due_date,
+                status: newTask.status,
+                roomName: newTask.groupTaskByRoom.room_number,
+                floorName: newTask.groupTaskByRoom.floor.name,
+                staffName: newTask.assignedTo.full_name,
+            }
+        })
+        return {
+            totalCount: count,
+            totalPages,
+            currentPage: page,
+            pageSize: size,
+            tasks: formattedTasks
+        };
+    } catch (error) {
+        if(error instanceof ApiError) throw error;
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Lấy chi tiết danh sách công việc thất bại "+ error.message)
     }
 }
 
@@ -1114,5 +1174,6 @@ module.exports = {
     getDetailTask,
     getPaginatedTasksByGroupTask,
     updateTask,
-    getPaginatedListTaskByGroupTaskAndRoomPerformedStaff
+    getPaginatedListTaskByGroupTaskAndRoomPerformedStaff,
+    getTaskAndRoomPerformedStaff
 }

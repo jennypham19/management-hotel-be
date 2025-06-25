@@ -5,7 +5,7 @@ const ApiError = require('../utils/ApiError');
 const { StatusCodes } = require('http-status-codes');
 const { User,Room,GroupTask, Sequelize } = require('../../models');
 const { STATUS_CODES } = require('http');
-const { Op } = require('sequelize');
+const { Op, fn, col, where } = require('sequelize');
 
 const AVATAR_DIR = path.join(__dirname, '..','..', 'uploads');
 
@@ -179,10 +179,165 @@ const getUserAttachedGroupTask = async(date) => {
     }
 }
 
+const getRoomAndTaskAreDoneByStaff = async(staffId) => {
+    try {
+        const taskFromDB = await GroupTask.findAll({
+            where: {
+                completed_at: {
+                [Op.ne]: null, // chỉ lấy task đã hoàn thành
+                },
+            },
+            include: [
+                {
+                    model: User,
+                    as: 'assignedTo',
+                    where:{
+                        id: staffId
+                    }
+                },
+                {
+                    model: Room,
+                    as: 'groupTaskByRoom'
+                }
+            ]
+        })
+
+        //Map dữ liệu theo từng ngày
+        const dateByDate = new Map();
+        for (const task of taskFromDB){
+            const taskJson  = task.toJSON();
+            const date = taskJson.due_date;
+            if(!dateByDate.has(date)){
+                dateByDate.set(date, new Map());
+            }
+            const room = taskJson.groupTaskByRoom;
+            if(!room || taskJson.is_checkout !== 1) continue;
+            const roomId  = room.id;
+            const roomNumber  = room.room_number;
+            const isCheckout = taskJson.is_checkout;
+            const start = task.started_at ? new Date(task.started_at) : null;
+            const end = task.completed_at ? new Date(task.completed_at) : null;
+            const duration = start && end ? Math.round((end - start) / 60000) : 0;  
+            const roomMap = dateByDate.get(date);
+            if(!roomMap.has(roomId)){
+                roomMap.set(roomId,{
+                    id: roomId,
+                    room_number: roomNumber,
+                    isCheckout,
+                    ...(duration > 0 && { totalMinutes: duration})
+                });
+            }else{
+                const existing = roomMap.get(roomId);
+                existing.isCheckout ||= isCheckout;
+                existing.totalMinutes += duration > 0 ? duration : 0;
+                roomMap.set(roomId, existing);
+
+                    
+            } 
+            
+        }
+        const formatedTask = Array.from(dateByDate.entries()).map(([date, roomMap]) => ({
+            date,
+            rooms: Array.from(roomMap.values()).map((room) => ({
+                id: room.id,
+                room_number: room.room_number,
+                isCheckout: room.isCheckout,
+                total: `${room.totalMinutes || 0} phút`,
+            }))
+        }))
+        return formatedTask
+    } catch (error) {
+        throw new ApiError(STATUS_CODES.INTERNAL_SERVER_ERROR, "Lấy danh sách thất bại "+ error.message);
+    }
+}
+
+const getTotalRoomsAndMinutesDoneByStaff = async({ month, year }) => {
+    try {
+        const userFromDB = await User.findAll({
+            include: [
+                {
+                    model: GroupTask,
+                    as: 'assignedTo',
+                    where: {
+                        [Op.and]: [
+                            where(fn('date_part', 'month', col('assignedTo.due_date')), month),
+                            where(fn('date_part', 'year', col('assignedTo.due_date')), year),
+                            {
+                                completed_at: {
+                                    [Op.ne]: null
+                                }
+                            }
+                        ]
+                    },
+                    include: [
+                        { model: Room, as: 'groupTaskByRoom'}
+                    ]
+                }
+            ]
+        });
+        // Xử lý dữ liệu để tạo cleaningStats
+        const cleaningStats = userFromDB.map(user => {
+            const stats = {};
+            user.assignedTo.forEach(task => {
+                const date = task.due_date;
+                const start = task.started_at ? new Date(task.started_at) : null;
+                const end = task.completed_at ? new Date(task.completed_at) : null;
+                const duration = start && end ? Math.round((end - start) / 60000) : 0; 
+                if(!stats[date]){
+                    stats[date] = {
+                        date,
+                        roomCount: 0,
+                        totalMinutes: 0,
+                    }
+                }
+                stats[date].roomCount += 1;
+                stats[date].totalMinutes += duration || 0;
+            })
+
+            return {
+                staffId: user.id,
+                stats 
+            }
+        });
+        
+        return cleaningStats;
+
+    } catch (error) {
+        throw new ApiError(STATUS_CODES.INTERNAL_SERVER_ERROR, "Lấy danh sách thất bại " + error.message);
+    }
+}
+
+const getListUser = async({ page, size}) => {
+    try {
+        const offset = page * size;
+        const { count, rows: listUsers } = await User.findAndCountAll({
+            order:[[ 'id', 'ASC']],
+            where:{
+                role: 'staff',
+            },
+            limit: size,
+            offset,
+        })
+        const totalPages = Math.ceil(count/size);
+        return {
+            totalCount: count,
+            totalPages,
+            currentPage: page,
+            pageSize: size,
+            data: listUsers,
+        }
+    } catch (error) {
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, " Get all list users is failed " + error.message);
+    }
+}
+
 module.exports = {
     uploadAvatar,
     updateProfile, 
     getUserCreateTaskAttachedRoom,
     checkoutWhenFinishTask,
-    getUserAttachedGroupTask
+    getUserAttachedGroupTask,
+    getRoomAndTaskAreDoneByStaff,
+    getListUser,
+    getTotalRoomsAndMinutesDoneByStaff
 }

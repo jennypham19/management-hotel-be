@@ -76,9 +76,43 @@ const getUserAttachedGroupTaskAndRoom = catchAsync(async(req, res) => {
     })
 })
 
+const getTaskAndRoomAreDoneByStaff = catchAsync(async(req, res) => {
+    const staffId = parseInt(req.query.staffId);
+    const result = await userService.getRoomAndTaskAreDoneByStaff(staffId);
+    res.status(StatusCodes.OK).send({
+        success: true,
+        message: "Get list user is successfully",
+        data: result
+    })
+})
+
+const getListUser = catchAsync(async(req, res) => {
+    const page = parseInt(req.query.page);
+    const size = parseInt(req.query.size);
+    const users = await userService.getListUser({page, size});
+    res.status(StatusCodes.OK).send({
+        success: true,
+        message: "List users fetched successfully",
+        data: users
+    })
+})
+
+const getTotalRoomAndMinutesDoneByStaff = catchAsync(async(req, res) => {
+    const month = parseInt(req.query.month); // eg: 6
+    const year = parseInt(req.query.year);   // eg: 2025
+    const totalRoomAndMinutes = await userService.getTotalRoomsAndMinutesDoneByStaff({month, year});
+    res.status(StatusCodes.OK).send({
+        success: true,
+        message: "List fetched successfully",
+        data: totalRoomAndMinutes
+    })
+})
 module.exports = {
     handleUpdateProfile,
     getProfileUserCreateTaskAttachedRoom,
     checkOut,
-    getUserAttachedGroupTaskAndRoom
+    getUserAttachedGroupTaskAndRoom,
+    getTaskAndRoomAreDoneByStaff,
+    getListUser,
+    getTotalRoomAndMinutesDoneByStaff
 };

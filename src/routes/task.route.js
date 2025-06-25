@@ -131,4 +131,7 @@ router.post('/admin/trigger-rollover', taskController.runRolloverTasks);
 router.post('/admin/trigger-delete-old', taskController.runDeleteOldTasks);
 
 router.patch('/:taskId/status', taskController.updateTaskStatus);
+
+router.get('/list-task-and-room-performed-staff', taskController.getTasksAndRoomPerformedStaff);
+
 module.exports = router;

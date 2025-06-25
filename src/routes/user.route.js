@@ -15,4 +15,10 @@ router.get('/profile-user', userController.getProfileUserCreateTaskAttachedRoom)
 router.patch('/check-out', userController.checkOut);
 
 router.get('/get-list-user-attached-room-and-task', userController.getUserAttachedGroupTaskAndRoom);
+
+router.get('/get-room-and-task-done-by-staff', userController.getTaskAndRoomAreDoneByStaff);
+
+router.get('/get-list-user', userController.getListUser);
+
+router.get('/get-total-rooms-and-minutes-done-staff', userController.getTotalRoomAndMinutesDoneByStaff);
 module.exports = router;

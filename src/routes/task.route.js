@@ -134,4 +134,6 @@ router.patch('/:taskId/status', taskController.updateTaskStatus);
 
 router.get('/list-task-and-room-performed-staff', taskController.getTasksAndRoomPerformedStaff);
 
+router.post('/generate-link', taskController.generateLink);
+
 module.exports = router;

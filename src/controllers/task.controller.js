@@ -21,6 +21,23 @@ const updateTask = catchAsync(async(req, res) =>{
     })
 })
 
+const generateLink = catchAsync(async(req, res) => {
+    const { room, id } = req.body;
+    if(!id){
+        throw new ApiError(StatusCodes.BAD_REQUEST, 'idGroupTask là bắt buộc')
+    }
+    if(!room){
+        throw new ApiError(StatusCodes.BAD_REQUEST, 'room là bắt buộc')
+    }
+
+    const link = await taskService.generateLink(id, room);
+    res.status(StatusCodes.OK).send({
+        success: true,
+        message: 'Link trang cho phòng được tạo/ cập nhật thành công.',
+        data: link
+    })
+})
+
 const getListGroupTask = catchAsync(async(req, res) => {
     const page = parseInt(req.query.page);
     const size = parseInt(req.query.size);
@@ -81,7 +98,7 @@ const getDetailTask = catchAsync(async(req, res) => {
 
 const getListTaskByGroupTaskAndRoomPerformedStaff = async (req, res, next) => {
     try {
-        const roomId = parseInt(req.query.roomId);
+        const roomId = req.query.roomId;
         const dateQuery = req.query.date;
         const page = parseInt(req.query.page) || 0;
         const size = parseInt(req.query.size) || 10; 
@@ -231,5 +248,6 @@ module.exports = {
     getTasksByGroupTask,
     updateTask,
     getListTaskByGroupTaskAndRoomPerformedStaff,
-    getTasksAndRoomPerformedStaff
+    getTasksAndRoomPerformedStaff,
+    generateLink
 }

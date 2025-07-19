@@ -2,13 +2,10 @@ const { StatusCodes } = require('http-status-codes');
 const ApiError = require('../utils/ApiError');
 const { Task, Room, Sequelize, Floor, GroupTask,User, sequelize } = require('../../models');
 const logger = require('../config/logger');
-const grouptask = require('../../models/grouptask');
 const { Op } = Sequelize;
 const { sendMessageToRoom } = require('../websocket');
 
 const createTask = async (taskBody) => {
-    const room = await Room.findByPk(taskBody.room_id);
-    if (!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
     const {
         name,
         notes, 
@@ -16,7 +13,8 @@ const createTask = async (taskBody) => {
         status, 
         due_date, 
         assigned_by_id, 
-        room_id, 
+        room,
+        floor, 
         groupTask = [] // Array của { title, order_in_process, status, due_date }
     } = taskBody;
      let transaction; // khai báo bên ngoài try
@@ -26,11 +24,11 @@ const createTask = async (taskBody) => {
         let task;
         const existingGroupTask = await GroupTask.findOne({
             where: {
-                room_id: taskBody.room_id,
+                room: taskBody.room,
             },
         }, { transaction })
 
-        //Trường hợp đã tạo GroupTasks có gắn với room_id rồi và bị sinh 1 bản ghi giống thế thì kiểm tra sự tồn tại của GroupTasks và update lại GroupTasks,
+        //Trường hợp đã tạo GroupTasks có gắn với room rồi và bị sinh 1 bản ghi giống thế thì kiểm tra sự tồn tại của GroupTasks và update lại GroupTasks,
         // đồng thời khi add bản ghi mới vào Tasks thì check order_in_process xem có tồn tại không, nếu có thì bắn cảnh báo
         let newQuantity;
 
@@ -42,6 +40,7 @@ const createTask = async (taskBody) => {
                 }
             }, { transaction })
             const existingOrders = new Set(existingTask.map(t => Number(t.order_in_process)));
+            const today = new Date().toISOString().slice(0, 10); 
             
             const newOrders = new Set();
             const duplicateOrders = [];
@@ -53,33 +52,57 @@ const createTask = async (taskBody) => {
                     newOrders.add(order)
                 }
             }
+            if(existingTask.due_date === today) {
+                if (duplicateOrders.length > 0) {
+                    throw new ApiError(StatusCodes.BAD_REQUEST, `Đã bị trùng số thứ tự: ${[...new Set(duplicateOrders)].join(", ")}, Phòng ${existingGroupTask.room}`);
+                }
+                newQuantity = existingTask.length + groupTask.length;
 
-            if (duplicateOrders.length > 0) {
-                throw new ApiError(StatusCodes.BAD_REQUEST, `Đã bị trùng số thứ tự: ${[...new Set(duplicateOrders)].join(", ")}, phòng ${room.room_number}`);
+                // Tiếp tục logic tạo mới hoặc update
+
+                // update GroupTasks
+                await existingGroupTask.update({
+                    name,
+                    notes,
+                    quantity: newQuantity,
+                    status,
+                    due_date,
+                    assigned_by_id,
+                    room,
+                    floor
+                }, { transaction });
+
+                const itemsToInsert = groupTask.map(item => ({
+                    ...item,
+                    group_task_id: existingGroupTask.id
+                }));
+                await Task.bulkCreate(itemsToInsert, { transaction });
+
+                task = existingGroupTask;
+            }else{
+                // 1. Tạo 1 groupTask mới
+                const createdTask = await GroupTask.create({
+                    name,
+                    notes,
+                    quantity,
+                    status,
+                    due_date,
+                    assigned_by_id,
+                    room,
+                    floor
+                },{ transaction });
+
+                // 2. Tạo các task item
+                if(Array.isArray(groupTask) && groupTask.length > 0){
+                    const itemsToInsert = groupTask.map(item => ({
+                        ...item,
+                        group_task_id: createdTask.id
+                    }))
+                    await Task.bulkCreate(itemsToInsert, { transaction });
+                }
+
+                task = createdTask;   
             }
-            newQuantity = existingTask.length + groupTask.length;
-
-
-        // Tiếp tục logic tạo mới hoặc update
-
-            // update GroupTasks
-            await existingGroupTask.update({
-                name,
-                notes,
-                quantity: newQuantity,
-                status,
-                due_date,
-                assigned_by_id,
-                room_id,
-            }, { transaction });
-
-            const itemsToInsert = groupTask.map(item => ({
-                ...item,
-                group_task_id: existingGroupTask.id
-            }));
-            await Task.bulkCreate(itemsToInsert, { transaction });
-
-            task = existingGroupTask;
         }else{
             // 1. Tạo 1 groupTask mới
             const createdTask = await GroupTask.create({
@@ -89,7 +112,8 @@ const createTask = async (taskBody) => {
                 status,
                 due_date,
                 assigned_by_id,
-                room_id,
+                room,
+                floor
             },{ transaction });
 
             // 2. Tạo các task item
@@ -108,38 +132,19 @@ const createTask = async (taskBody) => {
         const newTask = await GroupTask.findByPk(task.id, {
             include: [
                 {
-                    model: Room,
-                    as: 'groupTaskByRoom',
-                    attributes: ['room_number'],
-                    include: [
-                        {
-                            model: Floor,
-                            as: 'floor'
-                        }
-                    ]
-                },
-                {
                     model: Task,
                     as:'groupTask',
 
                 }
             ],
             order: [
-                ['groupTaskByRoom','room_number', 'ASC'],
+                ['room', 'ASC'],
             ],
             transaction
         })
-
-        const formattedTasks = {
-            ...newTask.toJSON(),
-            roomName: `Phòng ` + newTask.groupTaskByRoom.room_number,
-            floorName: newTask.groupTaskByRoom.floor.name,
-            floor_id: newTask.groupTaskByRoom.floor.id,
-            room: undefined
-        }
         
         await transaction.commit();
-        return formattedTasks;
+        return newTask;
     } catch (error) {
         if (transaction) await transaction.rollback();
 
@@ -152,10 +157,6 @@ const createTask = async (taskBody) => {
 }
 
 const updateTask = async(taskId, taskBody) => {
-    const room = await Room.findByPk(taskBody.room_id);
-    if (!room) throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại phòng");
-
-
     const {
         name,
         notes, 
@@ -163,7 +164,8 @@ const updateTask = async(taskId, taskBody) => {
         status, 
         due_date, 
         assigned_by_id, 
-        room_id, 
+        room,
+        floor, 
         groupTask = [] // Array của { title, order_in_process, status, due_date }
     } = taskBody;
 
@@ -182,7 +184,8 @@ const updateTask = async(taskId, taskBody) => {
                 status, 
                 due_date, 
                 assigned_by_id, 
-                room_id, 
+                room,
+                floor,
             }, { transaction })
         }else{
             //Trường hợp thay đổi STT hoặc để nguyên STT và thêm bản ghi mới
@@ -223,7 +226,8 @@ const updateTask = async(taskId, taskBody) => {
                 status,
                 due_date,
                 assigned_by_id,
-                room_id
+                room, 
+                floor
             }, { transaction });
 
             for(const task of existingTaskUpdate){
@@ -257,7 +261,7 @@ const updateTask = async(taskId, taskBody) => {
             if (duplicateOrders.length > 0) {
                 throw new ApiError(
                     StatusCodes.BAD_REQUEST,
-                    `Trùng số thứ tự: ${[...new Set(duplicateOrders)].join(", ")}, phòng ${room.room_number}`
+                    `Trùng số thứ tự: ${[...new Set(duplicateOrders)].join(", ")}, phòng ${groupTaskUpdate.room}`
                 );
             }
 
@@ -293,7 +297,8 @@ const updateTask = async(taskId, taskBody) => {
                 status,
                 due_date,
                 assigned_by_id,
-                room_id
+                room, 
+                floor
             }, { transaction });
        
         }
@@ -302,40 +307,52 @@ const updateTask = async(taskId, taskBody) => {
         const newTask = await GroupTask.findByPk(groupTaskUpdate.id, {
             include: [
                 {
-                    model: Room,
-                    as: 'groupTaskByRoom',
-                    attributes: ['room_number'],
-                    include: [
-                        {
-                            model: Floor,
-                            as: 'floor'
-                        }
-                    ]
-                },
-                {
                     model: Task,
                     as:'groupTask',
 
                 }
             ],
             order: [
-                ['groupTaskByRoom','room_number', 'ASC'],
+                ['room', 'ASC'],
             ],
             transaction
         })
-        const formatted = {
-            ...newTask.toJSON(),
-            roomName: `Phòng ${newTask.groupTaskByRoom.room_number}`,
-            floorName: newTask.groupTaskByRoom.floor.name,
-            floor_id: newTask.groupTaskByRoom.floor.id,
-            room: undefined,
-        };
         await transaction.commit();
-        return formatted;
+        return newTask;
     } catch (error) {
         throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Updated task is failed " + error.message)
     }
 
+}
+
+const generateLink = async(id,room) => {
+    try {
+        const new_link_web = `/room/${room}`;
+        const [numberOfAffectedRows] = await GroupTask.update(
+            { link_url: new_link_web},
+            {
+                where: {
+                    id: id,
+                    room: room
+                }
+            }
+        );
+        if(numberOfAffectedRows === 0){
+            throw new ApiError(StatusCodes.NOT_FOUND, `Không tìm thấy công việc theo ${room} để gắn link `)
+        }
+
+        //Lấy lại thông tin phòng đã cập nhật để trả về
+        const updateGroupTask = await GroupTask.findByPk(id);
+        if(!updateGroupTask){
+            throw new ApiError(StatusCodes.NOT_FOUND, "Không tìm thấy công việc")
+        }
+        return updateGroupTask;
+    } catch (error) {
+        if (error instanceof ApiError) {
+            throw error;
+        }
+        throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Có lỗi xảy ra " + error.message)
+    }
 }
 
 const getPaginatedListGroupTask = async ({ page, size, date }) => {
@@ -355,23 +372,12 @@ const getPaginatedListGroupTask = async ({ page, size, date }) => {
             where: whereClause,
             include: [
                 {
-                    model: Room,
-                    as: 'groupTaskByRoom',
-                    attributes: ['room_number'],
-                    include: [
-                        {
-                            model: Floor,
-                            as: 'floor'
-                        }
-                    ]
-                },
-                {
                     model: User,
                     as: 'assignedTo'
                 }
             ],
             order: [
-                ['groupTaskByRoom', 'room_number', 'ASC']
+                ['room', 'ASC']
             ]
         });
         const totalPages = Math.ceil(totalCount / size);
@@ -380,19 +386,14 @@ const getPaginatedListGroupTask = async ({ page, size, date }) => {
             if(task.assignedTo?.id){
                 return {
                     ...newTask,
-                    roomName: `Phòng ` + task.groupTaskByRoom.room_number,
-                    floorName: task.groupTaskByRoom.floor.name,
-                    room: undefined,
                     groupTaskByRoom:undefined,
                     staffName: task.assignedTo.full_name,
-                    assignedTo: undefined
+                    avatarUrlStaff: task.assignedTo.avatar_url,
+                    assignedTo: undefined,
                 }
             }
             return {
                 ...newTask,
-                roomName: `Phòng ` + task.groupTaskByRoom.room_number,
-                floorName: task.groupTaskByRoom.floor.name,
-                room: undefined,
                 groupTaskByRoom:undefined,
                 assignedTo: undefined
             }
@@ -459,20 +460,13 @@ const getPaginatedTasksByGroupTask = async ({ page, size, groupTaskId, date }) =
 
 const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size, roomId, date, staffId}) => {
     try {
-        let roomInfo = null;
-        if(roomId){
-            roomInfo = await Room.findByPk(roomId, {
-                include: [{ model: Floor, as: 'floor' }]
-            });
-            if(!roomInfo) throw new ApiError(StatusCodes.NOT_FOUND, "Phòng không tồn tại");
-        }
         
         const whereClause = {
             due_date: date,
         }
 
         if(roomId) {
-            whereClause.room_id = roomId
+            whereClause.room = roomId
         }
 
         const offset = page * size;
@@ -485,12 +479,6 @@ const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size,
                     as: 'groupTask',
                     where: whereClause,
                     include:[
-                        {
-                            model: Room,
-                            as: 'groupTaskByRoom',
-                            attributes: ['id', 'room_number'],
-                            include: [{ model: Floor, as: 'floor', attributes: ['id', 'name'] }]
-                        },
                         {
                             model: User,
                             as:'assignedTo',
@@ -514,13 +502,7 @@ const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size,
                     model: GroupTask,
                     as:'groupTask',
                     where: whereClause,
-                    include:[
-                        {
-                            model: Room,
-                            as: 'groupTaskByRoom',
-                            attributes: ['id', 'room_number'],
-                            include: [{ model: Floor, as: 'floor', attributes: ['id', 'name'] }]
-                        },
+                                        include:[
                         {
                             model: User,
                             as:'assignedTo',
@@ -550,13 +532,13 @@ const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size,
             return {
                 id: task.id,
                 title: task.title,
-                floorName: task.groupTask.groupTaskByRoom.floor.name,
-                roomName: `Phòng ${task.groupTask.groupTaskByRoom.room_number}`,
+                room: task.groupTask.room,
+                floorName: `Tầng ${task.groupTask.floor}`,
+                roomName: `Phòng ${task.groupTask.room}`,
                 due_date: task.due_date,
                 status: task.status,
                 started_at: task.started_at,
                 completed_at: task.completed_at,
-                room_id: task.groupTask.groupTaskByRoom.id,
                 is_reported: task.is_reported,
                 createdPeople: task.groupTask.assignedBy.full_name,
                 createdPeopleRole: task.groupTask.assignedBy.role
@@ -580,17 +562,6 @@ const getTaskAndRoomPerformedStaff = async({page, size, date, staffId}) => {
         const {count, rows: tasksFromDB} = await GroupTask.findAndCountAll({
             include: [
                 {
-                    model: Room,
-                    as: 'groupTaskByRoom',
-                    attributes: ['room_number'],
-                    include: [
-                        {
-                            model: Floor,
-                            as: 'floor'
-                        }
-                    ]
-                },
-                {
                     model: User,
                     as:'assignedTo',
 
@@ -601,7 +572,7 @@ const getTaskAndRoomPerformedStaff = async({page, size, date, staffId}) => {
                 assigned_to_id: staffId
             },
             order: [
-                ['groupTaskByRoom','room_number', 'ASC'],
+                ['room', 'ASC'],
             ],
             limit: size,
             offset: offset,
@@ -618,8 +589,8 @@ const getTaskAndRoomPerformedStaff = async({page, size, date, staffId}) => {
                 completed_at: newTask.completed_at,
                 due_date: newTask.due_date,
                 status: newTask.status,
-                roomName: newTask.groupTaskByRoom.room_number,
-                floorName: newTask.groupTaskByRoom.floor.name,
+                roomName: newTask.room,
+                floorName: `Tầng ${newTask.floor}`,
                 staffName: newTask.assignedTo.full_name,
             }
         })
@@ -680,14 +651,9 @@ const getDetailTask = async(taskId) => {
 
 const getTasksAsStepsForRoom = async (roomId, date) => {
     try {
-        const roomInfo = await Room.findByPk(roomId, {
-            include: [{ model: Floor, as: 'floor' }]
-        });
-        if (!roomInfo) throw new ApiError(StatusCodes.NOT_FOUND, "Phòng không tồn tại");
-
         const tasksFromDB = await GroupTask.findOne({
             where: {
-                room_id: roomId,
+                room: roomId,
                 due_date: date,
             },
             include: [{ model: Task, as: 'groupTask'}],
@@ -698,7 +664,7 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
         
         if (!tasksFromDB || !tasksFromDB.groupTask || tasksFromDB.groupTask.length === 0) {
             return {
-                roomNumber: roomInfo.room_number,
+                roomNumber: tasksFromDB.room,
                 taskTitlePrefix: "Quy trình phòng",
                 status: "Chưa có",
                 currentDate: new Date(date).toLocaleDateString('vi-VN'),
@@ -755,7 +721,7 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
 
 
         return {
-            roomNumber: roomInfo.room_number,
+            roomNumber: tasksFromDB.room,
             groupTaskName: tasksFromDB.name,
             isCheckout: tasksFromDB.is_checkout,
             taskTitlePrefix: "Quy trình dọn dẹp",
@@ -774,13 +740,8 @@ const getTasksAsStepsForRoom = async (roomId, date) => {
 
 const getDetailedDailyTasksForRoom = async ({ roomId, date, page = 0, size = 1000 }) => {
     try {
-        const roomInfo = await Room.findByPk(roomId, {
-            include: [{ model: Floor, as: 'floor' }]
-        });
-        if (!roomInfo) throw new ApiError(StatusCodes.NOT_FOUND, "Phòng không tồn tại");
-
         const whereClause = {
-            room_id: roomId,
+            room: roomId,
             due_date: date,
         };
 
@@ -790,15 +751,7 @@ const getDetailedDailyTasksForRoom = async ({ roomId, date, page = 0, size = 100
                 {
                     model: GroupTask,
                     as:'groupTask',
-                    where: whereClause,
-                    include:[
-                        {
-                            model: Room,
-                            as: 'groupTaskByRoom',
-                            attributes: ['id', 'room_number'],
-                            include: [{ model: Floor, as: 'floor', attributes: ['id', 'name'] }]
-                        }
-                    ]
+                    where: whereClause
                 }
                 
             ],
@@ -865,7 +818,8 @@ const rolloverOrRecreateTasksForToday = async (targetDateString) => {
         for(const prevGroupTaskInstance  of groupTasksFromPreviousDay){
             const prevGroupTask = prevGroupTaskInstance.toJSON();
             const newGroupTaskDataDefaults = {
-                room_id: prevGroupTask.room_id,
+                room: prevGroupTask.room,
+                floor: prevGroupTask.floor,
                 assigned_by_id: prevGroupTask.assigned_by_id,
                 name: prevGroupTask.name,
                 quantity: prevGroupTask.quantity,
@@ -874,11 +828,13 @@ const rolloverOrRecreateTasksForToday = async (targetDateString) => {
                 qr_code_url: null,
                 assigned_to_id: null,
                 due_date: targetDateString, // đặt due_date là ngày hôm nay
+                is_checkout:0,
+                link_url: null
             };
 
             const [groupTask, groupCreated] = await GroupTask.findOrCreate({
                 where:{
-                    room_id: newGroupTaskDataDefaults.room_id,
+                    room: newGroupTaskDataDefaults.room,
                     due_date: targetDateString,
                     name: newGroupTaskDataDefaults.name
                 },
@@ -956,7 +912,6 @@ const updateTaskStatus = async (childTaskId, updatePayload) => {
                 as: 'groupTask', // Phải khớp với alias trong Task.associate
                 required: true,  // Task con phải thuộc một GroupTask
                 include: [
-                    { model: Room, as: 'groupTaskByRoom', include: [{ model: Floor, as: 'floor' }] },
                     { model: User, as: 'assignedTo', attributes: ['id', 'full_name', 'email'] }
                 ]
             }],
@@ -1107,7 +1062,6 @@ const updateTaskStatus = async (childTaskId, updatePayload) => {
                     model: GroupTask,
                     as: 'groupTask',
                     include: [
-                        { model: Room, as: 'groupTaskByRoom', include: [{ model: Floor, as: 'floor' }] },
                         { model: User, as: 'assignedTo', attributes: ['id', 'full_name', 'email'] }
                     ]
                 }
@@ -1119,7 +1073,7 @@ const updateTaskStatus = async (childTaskId, updatePayload) => {
             throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Lỗi nghiêm trọng: Không thể truy xuất dữ liệu sau khi cập nhật.");
         }
 
-        const roomId = finalResultTask.groupTask?.groupTaskByRoom?.id;
+        const roomId = finalResultTask.groupTask?.room;
         if (roomId) {
             logger.info(`[updateTaskStatus] Task update successful. Sending WebSocket signals to room ${roomId}...`);
             
@@ -1142,9 +1096,8 @@ const updateTaskStatus = async (childTaskId, updatePayload) => {
             groupTaskId: plainTask.groupTask?.id,
             groupTaskName: plainTask.groupTask?.name,
             groupTaskStatus: plainTask.groupTask?.status,
-            roomId: plainTask.groupTask?.groupTaskByRoom?.id,
-            roomNumber: plainTask.groupTask?.groupTaskByRoom?.room_number,
-            floorName: plainTask.groupTask?.groupTaskByRoom?.floor?.name,
+            roomNumber: plainTask.groupTask?.room,
+            floorName: plainTask.groupTask?.floor,
             assignedTo: plainTask.groupTask?.assignedToUser?.fullName || null,
         };
 
@@ -1175,5 +1128,6 @@ module.exports = {
     getPaginatedTasksByGroupTask,
     updateTask,
     getPaginatedListTaskByGroupTaskAndRoomPerformedStaff,
-    getTaskAndRoomPerformedStaff
+    getTaskAndRoomPerformedStaff,
+    generateLink
 }

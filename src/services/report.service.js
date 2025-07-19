@@ -31,39 +31,44 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
     try {
         const offset = page * size
         
-        const whereClause = {
-            date_today: date,
+        // where cho GroupTask
+        const groupTaskWhere = {};
+        if (date) {
+            groupTaskWhere.due_date = date;
+        }
+        if (roomId) {
+            groupTaskWhere.room = roomId;
         }
 
-        if(roomId){
-            whereClause.room_id = roomId
-        }
-        if(staffId){
-            whereClause.reported_by_id = staffId
+        // where cho Report
+        const reportWhere = {};
+        if (staffId && staffId !== undefined) {
+            reportWhere.reported_by_id = staffId;
         }
 
         const { count, rows: reportsFromDB} = await Report.findAndCountAll({
             include: [
                 {
-                    model: Room,
-                    as:'room',
+                    model: Task,
+                    as:'task',
                     include:[
-                        { model: Floor, as: 'floor'},
                         { 
                             model: GroupTask,
-                            as: 'groupTaskByRoom',
-                            include: [{ model: Task, as: 'groupTask'}]
+                            as: 'groupTask',
+                            where: Object.keys(groupTaskWhere).length > 0 ? groupTaskWhere : undefined,
+                            required: Object.keys(groupTaskWhere).length > 0
                         }
-                    ]
+                    ],
+                    required: true
                 },
                 {
                     model: User,
                     as: 'reporter'
                 }
             ],
-            where: whereClause,
+            where: reportWhere,
             order: [
-                ['room', 'room_number', 'ASC']
+                ['task', 'groupTask', 'room', 'ASC']
             ],
             limit: size,
             offset: offset,
@@ -71,10 +76,11 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
         });
         
         const totalPages = Math.ceil(count / size);
+        console.log("reportsFromDB: ",reportsFromDB);
+        
         const validReports = reportsFromDB
             .map(reportInstance => reportInstance.toJSON())
-            .filter(report => 
-                report.room);
+            .filter(report => report.task && report.task.groupTask);
 
         if (validReports.length === 0) {
             throw new ApiError(StatusCodes.NOT_FOUND, "Không tồn tại bản ghi báo cáo ");
@@ -84,11 +90,11 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
             return {
                 id: report.id,
                 title: report.title,
-                floorName: report.room.floor.name,
-                roomName: `Phòng ${report.room.room_number}`,
-                dueDate: report.room.groupTaskByRoom.due_date,
-                startedAt: report.room.groupTaskByRoom.started_at,
-                completedAt: report.room.groupTaskByRoom.completed_at,
+                floorName: `Tầng ${report.task.groupTask.floor}`,
+                roomName: `Phòng ${report.task.groupTask.room}`,
+                dueDate: report.task.groupTask.due_date,
+                startedAt: report.task.groupTask.started_at,
+                completedAt: report.task.groupTask.completed_at,
                 reporter: report.reporter.full_name,
                 description: report.description,
                 status: report.status,

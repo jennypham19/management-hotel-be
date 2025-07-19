@@ -23,7 +23,7 @@ const handleUpdateProfile = catchAsync(async(req, res) => {
 })
 
 const getProfileUserCreateTaskAttachedRoom = catchAsync(async(req, res) => {
-    const roomId = parseInt(req.query.roomId);
+    const roomId = req.query.roomId;
     const result = await userService.getUserCreateTaskAttachedRoom(roomId);
     res.status(StatusCodes.OK).send({
         statusCode: StatusCodes.OK,
@@ -34,7 +34,7 @@ const getProfileUserCreateTaskAttachedRoom = catchAsync(async(req, res) => {
 })
 
 const checkOut = catchAsync(async(req, res) => {
-    const roomId = parseInt(req.query.roomId);
+    const roomId = req.query.roomId;
     const dateQuery = req.query.dueDate;
     let date;
     if (dateQuery) {

@@ -50,22 +50,14 @@ const updateProfile = async(userId, profileData, file) => {
 }
 
 const getUserCreateTaskAttachedRoom = async(roomId) =>{
-    const room = await Room.findByPk(roomId);
-    if(!room) throw new ApiError(STATUS_CODES.NOT_FOUND, "Không tồn tại phòng");
     try{
         const userFromDB = await User.findOne({
             include:[{
                 model: GroupTask,
                 as: 'assignedBy', // alias định nghĩa tring User -> GroupTask
-                include: [
-                    { 
-                        model: Room, 
-                        as: 'groupTaskByRoom', // alias định nghĩa tring GroupTask -> Room
-                        where:{
-                            id: roomId
-                        }
-                    }
-                ]
+                where:{
+                    room: roomId
+                }
             }]
         })
         const userInstance = userFromDB.toJSON();
@@ -89,12 +81,8 @@ const getUserCreateTaskAttachedRoom = async(roomId) =>{
 }
 
 const checkoutWhenFinishTask = async(roomId, date) => {
-    const roomInfo = await Room.findByPk(roomId);
-    if(!roomInfo){
-        throw new ApiError(STATUS_CODES.NOT_FOUND, "Không tồn tại phòng mà bạn muốn tìm");
-    }
     try {
-        const existingGroupTasks = await GroupTask.findAll({ where: { room_id: roomId, due_date: date } });
+        const existingGroupTasks = await GroupTask.findAll({ where: { room: roomId, due_date: date } });
         if (existingGroupTasks.length === 0) {
             throw new ApiError(404, "Không có GroupTask nào cho phòng này");
         }
@@ -103,7 +91,7 @@ const checkoutWhenFinishTask = async(roomId, date) => {
             { is_checkout: 1},
             { where: 
                 {
-                    room_id: roomId,
+                    room: roomId,
                     due_date: date,
                     is_checkout: {
                         [Op.not]: 1
@@ -117,7 +105,7 @@ const checkoutWhenFinishTask = async(roomId, date) => {
         }
         const updatedGroupTasks = await GroupTask.findOne({
             where:{
-                room_id: roomId,
+                room: roomId,
                 due_date: date,
                 is_checkout: 1
             }
@@ -194,10 +182,6 @@ const getRoomAndTaskAreDoneByStaff = async(staffId) => {
                     where:{
                         id: staffId
                     }
-                },
-                {
-                    model: Room,
-                    as: 'groupTaskByRoom'
                 }
             ]
         })
@@ -210,27 +194,24 @@ const getRoomAndTaskAreDoneByStaff = async(staffId) => {
             if(!dateByDate.has(date)){
                 dateByDate.set(date, new Map());
             }
-            const room = taskJson.groupTaskByRoom;
-            if(!room || taskJson.is_checkout !== 1) continue;
-            const roomId  = room.id;
-            const roomNumber  = room.room_number;
+            if(taskJson.is_checkout !== 1) continue;
+            const room = taskJson.room;
             const isCheckout = taskJson.is_checkout;
             const start = task.started_at ? new Date(task.started_at) : null;
             const end = task.completed_at ? new Date(task.completed_at) : null;
             const duration = start && end ? Math.round((end - start) / 60000) : 0;  
             const roomMap = dateByDate.get(date);
-            if(!roomMap.has(roomId)){
-                roomMap.set(roomId,{
-                    id: roomId,
-                    room_number: roomNumber,
+            if(!roomMap.has(room)){
+                roomMap.set(room,{
+                    room_number: room,
                     isCheckout,
                     ...(duration > 0 && { totalMinutes: duration})
                 });
             }else{
-                const existing = roomMap.get(roomId);
+                const existing = roomMap.get(room);
                 existing.isCheckout ||= isCheckout;
                 existing.totalMinutes += duration > 0 ? duration : 0;
-                roomMap.set(roomId, existing);
+                roomMap.set(room, existing);
 
                     
             } 
@@ -238,8 +219,8 @@ const getRoomAndTaskAreDoneByStaff = async(staffId) => {
         }
         const formatedTask = Array.from(dateByDate.entries()).map(([date, roomMap]) => ({
             date,
-            rooms: Array.from(roomMap.values()).map((room) => ({
-                id: room.id,
+            rooms: Array.from(roomMap.values()).map((room, index) => ({
+                id: index + 1,
                 room_number: room.room_number,
                 isCheckout: room.isCheckout,
                 total: `${room.totalMinutes || 0} phút`,
@@ -268,10 +249,7 @@ const getTotalRoomsAndMinutesDoneByStaff = async({ month, year }) => {
                                 }
                             }
                         ]
-                    },
-                    include: [
-                        { model: Room, as: 'groupTaskByRoom'}
-                    ]
+                    }
                 }
             ]
         });

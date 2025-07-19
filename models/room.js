@@ -5,15 +5,11 @@ module.exports = (sequelize, DataTypes) => {
   class Room extends Model {
     static associate(models) {
       // Một Room có 1 GroupTasks theo thời gian
-      Room.hasOne(models.GroupTask, {
-        foreignKey: 'room_id',
-        as: 'groupTaskByRoom',
-      });
+      // Room.hasOne(models.GroupTask, {
+      //   foreignKey: 'room_id',
+      //   as: 'groupTaskByRoom',
+      // });
       // Một Room có thể có nhiều Reports
-      Room.hasMany(models.Report, {
-        foreignKey: 'room_id',
-        as: 'reports',
-      });
       Room.belongsTo(models.Floor,{
         foreignKey:'floor_id',
         as:'floor',

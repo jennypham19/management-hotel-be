@@ -12,10 +12,6 @@ module.exports = (sequelize, DataTypes) => {
         as: 'reporter', // Người báo cáo
         allowNull: false,
       });
-      Report.belongsTo(models.Room, {
-        foreignKey: 'room_id',
-        as: 'room', // Phòng liên quan (có thể null)
-      });
       Report.belongsTo(models.Task, {
         foreignKey: 'task_id',
         as: 'task', // Task liên quan (có thể null)

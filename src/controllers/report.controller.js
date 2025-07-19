@@ -16,7 +16,7 @@ const createReportTask = catchAsync(async(req, res) => {
 const getListReports = catchAsync(async(req, res) => {
     const page = parseInt(req.query.page);
     const size = parseInt(req.query.size);
-    const roomId = parseInt(req.query.roomId);
+    const roomId = req.query.roomId;
     const staffId = parseInt(req.query.staffId);
     const dateQuery = req.query.dueDate;
     let date;

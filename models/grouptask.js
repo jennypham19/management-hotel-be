@@ -7,10 +7,10 @@ module.exports = (sequelize, DataTypes) => {
                 foreignKey: 'group_task_id',
                 as: 'groupTask'
             })
-            GroupTask.belongsTo(models.Room,{
-                foreignKey:'room_id',
-                as:'groupTaskByRoom'
-            });
+            // GroupTask.belongsTo(models.Room,{
+            //     foreignKey:'room_id',
+            //     as:'groupTaskByRoom'
+            // });
             GroupTask.belongsTo(models.User,{
                 foreignKey:'assigned_by_id',
                 as:'assignedBy'
@@ -23,10 +23,6 @@ module.exports = (sequelize, DataTypes) => {
     }
     GroupTask.init(
         {
-            room_id: {
-                type: DataTypes.INTEGER,
-                allowNull:false,
-            },
             assigned_by_id: {
                 type: DataTypes.INTEGER,
                 allowNull:false,
@@ -78,6 +74,18 @@ module.exports = (sequelize, DataTypes) => {
                 type: DataTypes.INTEGER,
                 allowNull:true,
                 defaultValue:0
+            },
+            room: {
+                type: DataTypes.STRING,
+                allowNull:true,
+            },
+            floor: {
+                type: DataTypes.STRING,
+                allowNull:true,
+            },
+            link_url: {
+                type: DataTypes.STRING,
+                allowNull:true,
             }
         },
         {

@@ -5,18 +5,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"**/*.{js,json,md}\"",
-    "db:migrate": "npx sequelize-cli db:migrate",
-    "db:migrate:undo": "NODE_OPTIONS='-r dotenv/config' npx sequelize-cli db:migrate:undo",
-    "db:migrate:undo:all": "NODE_OPTIONS='-r dotenv/config' npx sequelize-cli db:migrate:undo:all --to XXXXXXXXXXXXXX-create-user.js",
-    "db:seed:all": "NODE_OPTIONS='-r dotenv/config' npx sequelize-cli db:seed:all",
-    "db:seed:undo:all": "NODE_OPTIONS='-r dotenv/config' npx sequelize-cli db:seed:undo:all",
-    "make:migration": "NODE_OPTIONS='-r dotenv/config' npx sequelize-cli migration:generate --name",
-    "make:model": "NODE_OPTIONS='-r dotenv/config' npx sequelize-cli model:generate --name",
-    "make:seed": "NODE_OPTIONS='-r dotenv/config' npx sequelize-cli seed:generate --name"
+    "migrate": "npx sequelize-cli db:migrate",
+    "seed": "npx sequelize-cli db:seed:all",
+    "postinstall": "npm run migrate && npm run seed"
   },
   "keywords": [],
   "author": "",

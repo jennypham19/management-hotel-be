@@ -23,7 +23,15 @@ const { initializeTokenCleanupJobs } = require('./jobs/tokenCleanup.job.js');
 const app = express();
 
 // Set security HTTP headers
-app.use(helmet());
+if (config.env === 'development') {
+  app.use(morgan('dev'));
+}
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
 
 // Parse json request body
 app.use(express.json());
@@ -59,6 +67,9 @@ const corsOptions = {
     optionsSuccessStatus: 200 // Mặc định là 204, một số trình duyệt cũ không thích
 };
 app.use(cors(corsOptions));
+
+const uploadsPath = path.resolve(__dirname, '..', 'uploads');
+app.use('/api/v1/uploads', express.static(uploadsPath));
 
 // HTTP request logger (morgan) - Bỏ comment nếu muốn dùng trong development
 if (config.env === 'development') { // Chỉ log trong development

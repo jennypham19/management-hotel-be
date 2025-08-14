@@ -2,6 +2,7 @@ const ApiError = require('../utils/ApiError');
 const userService = require('../services/user.service');
 const { Task, Report, Room, Floor, GroupTask, User, Sequelize } = require('../../models');
 const { StatusCodes } = require('http-status-codes');
+const { Op } = require('sequelize');
 
 const sendReport = async(reportData, file) => {
     const task = await Task.findByPk(reportData.task_id)
@@ -27,7 +28,7 @@ const sendReport = async(reportData, file) => {
     }
 }
 
-const getListReports = async({ page, size, date, roomId, staffId}) => {
+const getListReports = async({ page, size, date, roomId, staffId, searchTerm, status}) => {
     try {
         const offset = page * size
         
@@ -44,6 +45,17 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
         const reportWhere = {};
         if (staffId && staffId !== undefined) {
             reportWhere.reported_by_id = staffId;
+        }
+
+        if(searchTerm) {
+            reportWhere[Op.or] = [
+                { title: { [Op.iLike]: `%${searchTerm}%`}},
+                { description: { [Op.iLike]: `%${searchTerm}%`}},
+            ]
+        }
+
+        if(status) {
+            reportWhere.status = status;
         }
 
         const { count, rows: reportsFromDB} = await Report.findAndCountAll({
@@ -76,7 +88,6 @@ const getListReports = async({ page, size, date, roomId, staffId}) => {
         });
         
         const totalPages = Math.ceil(count / size);
-        console.log("reportsFromDB: ",reportsFromDB);
         
         const validReports = reportsFromDB
             .map(reportInstance => reportInstance.toJSON())

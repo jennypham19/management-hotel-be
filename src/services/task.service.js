@@ -325,6 +325,15 @@ const updateTask = async(taskId, taskBody) => {
 
 }
 
+const deleteTask = async(groupId) => {
+    const task = await Task.findAll({ where: { group_task_id: groupId}})
+    if(task.length === 0) {
+        throw new ApiError(StatusCodes.NOT_FOUND, "Không tìm thấy bản ghi nào cả")
+    }
+    await Task.destroy({ where: { group_task_id: groupId }});
+    await GroupTask.destroy({ where: { id: groupId }})
+}
+
 const generateLink = async(id,room) => {
     try {
         const new_link_web = `/room/${room}`;
@@ -355,7 +364,7 @@ const generateLink = async(id,room) => {
     }
 }
 
-const getPaginatedListGroupTask = async ({ page, size, date }) => {
+const getPaginatedListGroupTask = async ({ page, size, date, searchTerm, status }) => {
     try {
         const offset = page * size;
 
@@ -363,10 +372,19 @@ const getPaginatedListGroupTask = async ({ page, size, date }) => {
         if(date){
             whereClause.due_date = date
         }
-        const totalCount = await GroupTask.count({
-            where: whereClause
-        });
-        const tasks = await GroupTask.findAll({
+
+        if(searchTerm) {
+            whereClause[Op.or] = [
+                { floor: { [Op.iLike]: `%${searchTerm}%`} },
+                { room: { [Op.iLike]: `%${searchTerm}%`} },
+                { '$assignedTo.full_name$': { [Op.iLike]: `%${searchTerm}%`} } //Tìm theo tên user
+            ]
+        }
+        if(status) {
+            whereClause.status = status
+        }
+
+        const { count, rows: tasks } = await GroupTask.findAndCountAll({
             limit: size,
             offset,
             where: whereClause,
@@ -380,7 +398,7 @@ const getPaginatedListGroupTask = async ({ page, size, date }) => {
                 ['room', 'ASC']
             ]
         });
-        const totalPages = Math.ceil(totalCount / size);
+        const totalPages = Math.ceil(count / size);
         const formattedData = tasks.map(task => {
             const newTask = task.toJSON();
             if(task.assignedTo?.id){
@@ -400,7 +418,7 @@ const getPaginatedListGroupTask = async ({ page, size, date }) => {
 
         })
         return {
-            totalCount,
+            totalCount: count,
             totalPages,
             currentPage: page,
             pageSize: size,
@@ -420,7 +438,6 @@ const getPaginatedTasksByGroupTask = async ({ page, size, groupTaskId, date }) =
             group_task_id : groupTaskId,
             due_date : date
         };
-
         const totalCount = await Task.count({ where: whereClause });
         const tasks = await Task.findAll({
             limit: size,
@@ -458,7 +475,7 @@ const getPaginatedTasksByGroupTask = async ({ page, size, groupTaskId, date }) =
 
 }
 
-const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size, roomId, date, staffId}) => {
+const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size, roomId, date, staffId, searchTerm, status}) => {
     try {
         
         const whereClause = {
@@ -471,38 +488,26 @@ const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size,
 
         const offset = page * size;
 
-        // Đếm thủ công số lượng task thỏa mãn điều kiện
-        const count = await Task.count({
-            include: [
-                {
-                    model: GroupTask,
-                    as: 'groupTask',
-                    where: whereClause,
-                    include:[
-                        {
-                            model: User,
-                            as:'assignedTo',
-                            where:{
-                                id: staffId
-                            }
-                        },
-                        {
-                            model: User,
-                            as: 'assignedBy',
-                        }
-                    ]
-                }
-            ],
-            distinct: true,
-        });
+        const whereClauseTask = {};
+        if(searchTerm){
+            whereClauseTask[Op.or] = [
+                { title: { [Op.iLike]: `%${searchTerm}%`} },
+            ]
+        }
 
-        const tasks = await Task.findAll({
+        if(status !== undefined && status !== null){
+            whereClauseTask.is_reported = status;
+        }
+
+        // Đếm thủ công số lượng task thỏa mãn điều kiện
+
+        const { count, rows: tasks} = await Task.findAndCountAll({
             include: [
                 {
                     model: GroupTask,
                     as:'groupTask',
                     where: whereClause,
-                                        include:[
+                        include:[
                         {
                             model: User,
                             as:'assignedTo',
@@ -517,6 +522,7 @@ const getPaginatedListTaskByGroupTaskAndRoomPerformedStaff = async({ page, size,
                     ]
                 } 
             ],
+            where: whereClauseTask,
             order: [
                 ['order_in_process', 'ASC']
             ],
@@ -612,17 +618,6 @@ const getDetailTask = async(taskId) => {
         const task = await GroupTask.findByPk(taskId,{
             include: [
                 {
-                    model: Room,
-                    as: 'groupTaskByRoom',
-                    attributes: ['room_number'],
-                    include: [
-                        {
-                            model: Floor,
-                            as: 'floor'
-                        }
-                    ]
-                },
-                {
                     model: Task,
                     as:'groupTask',
 
@@ -633,16 +628,7 @@ const getDetailTask = async(taskId) => {
             ]
         });
         
-        const newTask = task.toJSON();
-
-        const formattedTasks = {
-            ...newTask,
-            roomName: `Phòng ` + task.groupTaskByRoom.room_number,
-            floorName: task.groupTaskByRoom.floor.name,
-            floor_id: task.groupTaskByRoom.floor.id,
-            room: undefined
-        }
-        return formattedTasks;
+        return task;
     } catch (error) {
         if(error instanceof ApiError) throw error;
         throw new ApiError(StatusCodes.INTERNAL_SERVER_ERROR, "Lấy chi tiết danh sách công việc thất bại "+ error.message)
@@ -1129,5 +1115,6 @@ module.exports = {
     updateTask,
     getPaginatedListTaskByGroupTaskAndRoomPerformedStaff,
     getTaskAndRoomPerformedStaff,
-    generateLink
+    generateLink, 
+    deleteTask
 }

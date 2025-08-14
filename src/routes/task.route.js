@@ -135,5 +135,6 @@ router.patch('/:taskId/status', taskController.updateTaskStatus);
 router.get('/list-task-and-room-performed-staff', taskController.getTasksAndRoomPerformedStaff);
 
 router.post('/generate-link', taskController.generateLink);
+router.delete('/delete-task/:id', validate(taskValidation.deleteTask), taskController.deleteTask)
 
 module.exports = router;

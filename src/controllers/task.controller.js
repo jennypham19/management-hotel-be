@@ -7,7 +7,7 @@ const createTask = catchAsync(async(req, res) =>{
     const task = await taskService.createTask(req.body);  
     res.status(StatusCodes.CREATED).send({
         success: true,
-        message:"Tạo công việc thành công",
+        message:"Tạo công việc thành công. Vui lòng vào Trang chủ để tạo link cho phòng đã được tạo công việc",
         data: { task }
     })
 })
@@ -19,6 +19,11 @@ const updateTask = catchAsync(async(req, res) =>{
         message:"Cập nhật công việc thành công",
         data: { task }
     })
+})
+
+const deleteTask = catchAsync(async (req, res) => {
+    await taskService.deleteTask(req.params.id);
+    res.status(StatusCodes.OK).send({ success: true, message: 'Xóa công việc thành công'})
 })
 
 const generateLink = catchAsync(async(req, res) => {
@@ -42,6 +47,8 @@ const getListGroupTask = catchAsync(async(req, res) => {
     const page = parseInt(req.query.page);
     const size = parseInt(req.query.size);
     const dateQuery = req.query.dueDate;
+    const searchTerm = req.query.searchTerm;
+    const status = req.query.status;
     let date;
     if (dateQuery) {
         // Kiểm tra chuỗi hợp lệ theo định dạng YYYY-MM-DD
@@ -51,7 +58,7 @@ const getListGroupTask = catchAsync(async(req, res) => {
         }
         date = dateQuery;
     }
-    const result = await taskService.getPaginatedListGroupTask({ page, size, date });
+    const result = await taskService.getPaginatedListGroupTask({ page, size, date, searchTerm, status});
     res.status(StatusCodes.OK).send({
         success:true,
         message:"Lấy danh sách công việc thành công",
@@ -64,7 +71,6 @@ const getTasksByGroupTask = catchAsync(async(req, res) => {
     const size = parseInt(req.query.size);
     const groupTaskId = req.query.groupTaskId ? parseInt(req.query.groupTaskId) : '';
     const dateQuery = req.query.dueDate;
-    
     let date;
     if (dateQuery) {
         // Kiểm tra chuỗi hợp lệ theo định dạng YYYY-MM-DD
@@ -103,6 +109,18 @@ const getListTaskByGroupTaskAndRoomPerformedStaff = async (req, res, next) => {
         const page = parseInt(req.query.page) || 0;
         const size = parseInt(req.query.size) || 10; 
         const staffId = parseInt(req.query.staffId);
+        const searchTerm = req.query.searchTerm;
+        const statusParam  = req.query.is_reported;
+        let status;
+
+        if (statusParam !== undefined && statusParam !== null && statusParam !== '') {
+        status = Number(statusParam);
+        if (Number.isNaN(status)) {
+            throw new ApiError(StatusCodes.BAD_REQUEST, "Invalid is_reported value");
+        }
+        } else {
+        status = undefined; // hoặc null tùy logic
+        }
 
         let date;
         if (dateQuery) {
@@ -115,7 +133,7 @@ const getListTaskByGroupTaskAndRoomPerformedStaff = async (req, res, next) => {
             date = new Date().toISOString().split('T')[0];
         }
 
-        const lisTasksData = await taskService.getPaginatedListTaskByGroupTaskAndRoomPerformedStaff({ roomId, date, page, size, staffId });
+        const lisTasksData = await taskService.getPaginatedListTaskByGroupTaskAndRoomPerformedStaff({ roomId, date, page, size, staffId, searchTerm, status });
 
         res.status(StatusCodes.OK).json({
             success: true,
@@ -249,5 +267,6 @@ module.exports = {
     updateTask,
     getListTaskByGroupTaskAndRoomPerformedStaff,
     getTasksAndRoomPerformedStaff,
-    generateLink
+    generateLink,
+    deleteTask
 }

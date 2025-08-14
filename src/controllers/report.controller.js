@@ -19,6 +19,8 @@ const getListReports = catchAsync(async(req, res) => {
     const roomId = req.query.roomId;
     const staffId = parseInt(req.query.staffId);
     const dateQuery = req.query.dueDate;
+    const searchTerm = req.query.searchTerm;
+    const status = req.query.status;
     let date;
     if(dateQuery){
         // Kiểm tra chuỗi hợp lệ theo định dạng YYYY-MM-DD
@@ -30,7 +32,7 @@ const getListReports = catchAsync(async(req, res) => {
     }else{
         date = new Date().toISOString().split('T')[0];
     }
-    const result = await reportService.getListReports({ page, size, date, roomId, staffId});
+    const result = await reportService.getListReports({ page, size, date, roomId, staffId, searchTerm, status});
     res.status(StatusCodes.OK).send({
         success: true,
         message: 'Lấy danh sách báo cáo thành công',

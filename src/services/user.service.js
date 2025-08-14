@@ -18,7 +18,7 @@ const uploadAvatar = async(file) => {
     }
 
     // const ext = path.extname(file.name);
-    const fileName = `${uuidv4()}_${file.originalname}`;
+    const fileName = `avatar_${Math.floor(Math.random() * 6)}_${file.originalname}`;
     const savePath = path.join(AVATAR_DIR, fileName);
 
     await fs.mkdir(AVATAR_DIR, { recursive: true});
